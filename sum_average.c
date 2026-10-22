@@ -2,10 +2,11 @@
 
 int main(void)
 {
-
+    
     int value;
     int sum = 0;
 
+    printf("Enter the number of values: ");
     printf("Enter the number of values: ");
     scanf("%d", &count);
 
