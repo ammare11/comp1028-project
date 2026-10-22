@@ -2,7 +2,7 @@
 
 int main(void)
 {
-    int count;
+
     int value;
     int sum = 0;
 
