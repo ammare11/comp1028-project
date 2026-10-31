@@ -4,14 +4,14 @@
 int main(void)
 {
 
-    char words[3][20] = {"solar", "energy", "wind"};
+    char words[4][20] = {"solar", "energy", "wind", "hydro"};
     char keyword[20];
     int found = 0;
 
     printf("Enter a keyword to search: ");
     scanf("%19s", keyword);
 
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < 4; i++)
     {
         if (strcmp(words[i], keyword) == 0)
         {
