@@ -2,6 +2,7 @@
 #include <stdlib.h>    
 #include <string.h>     
 #include "index.h"
+// helper functions that can only be accesed inside the file 
 char *copy_word(const char *word) {
     char *copy = malloc(strlen(word) + 1);   
     if (copy == NULL) {
@@ -34,6 +35,7 @@ Term *create_term(const char *word) {
     t->next = NULL;                         
     return t;
 }
+
 Index *create_index(void) {
      Index *b = malloc(sizeof(Index));
     if (b == NULL) {
@@ -43,4 +45,15 @@ Index *create_index(void) {
     b->term_count = 0;
     b->posting_count = 0;
     return b;
+}
+//main functions that could be acceased from outside
+Term *find_term(const Index *index, const char *word) {
+    Term *current = index->terms;
+    while (current != NULL) {
+        if (strcmp(current->word, word) == 0) {
+            return current;
+        }
+        current = current->next;
+    }
+    return NULL;
 }
