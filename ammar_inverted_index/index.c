@@ -57,3 +57,30 @@ Term *find_term(const Index *index, const char *word) {
     }
     return NULL;
 }
+void add_occurrence(Index *index, const char *word, int document_id){
+   Term *t = find_term(index, word);
+
+    if (t == NULL) {
+        // the word is new: make a term for it
+        t = create_term(word);
+        if (t == NULL) {
+            return;                    
+        }
+
+        
+
+        t->next = index->terms;     
+        index->terms = t;  
+        index->term_count++;
+
+        // give it its first posting
+        t->postings = create_posting(document_id);
+        if (t->postings == NULL) {
+            return;                    
+        }
+        index->posting_count++;
+        return;
+    }
+
+
+}
