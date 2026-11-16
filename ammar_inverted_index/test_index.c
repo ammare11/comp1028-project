@@ -51,7 +51,7 @@ int main(void) {
 
     free_index(index);
     // a bunch of test with bunch of scenrarios to prove that the program works
-    // test 2: same word many times in one document
+    //test 2 this checks the same word many times in one document
     Index *a = create_index();
     for (int i = 0; i < 5; i++) {
         add_occurrence(a, "cat", 1);
@@ -62,7 +62,7 @@ int main(void) {
     printf("frequency:     %d (expected 5)\n", get_postings(a, "cat")->frequency);
     free_index(a);
 
-    // test 3: same word in different documents
+    //test 3 this checks the same word in different documents
     Index *b = create_index();
     for (int i = 1; i <= 5; i++) {
         add_occurrence(b, "dog", i);
@@ -80,7 +80,7 @@ int main(void) {
     printf("   (expected doc1(1) doc2(1) doc3(1) doc4(1) doc5(1))\n");
     free_index(b);
 
-    // test 4: an empty index
+    //test 4 this checks an empty index
     Index *e = create_index();
     printf("\ntest 4: empty index\n");
     print_index_statistics(e);
@@ -88,12 +88,12 @@ int main(void) {
     free_index(e);
     printf("free_index on empty index: OK\n");
 
-    // test 5: member 1 reuses the same buffer for every word
+    //test 5 this checks if member 1 reuses the same buffer for every word
     Index *f = create_index();
     char buffer[50];
     strcpy(buffer, "apple");
     add_occurrence(f, buffer, 1);
-    strcpy(buffer, "mango");          // overwrite the buffer with the next word
+    strcpy(buffer, "mango");//this writes the next word over the old one
     add_occurrence(f, buffer, 1);
     printf("\ntest 5: same buffer reused\n");
     printf("term_count:    %d (expected 2)\n", f->term_count);
