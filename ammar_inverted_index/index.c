@@ -95,4 +95,17 @@ void add_occurrence(Index *index, const char *word, int document_id){ //adds a n
     }
     last->next = p;// hook the new box after the last one
     index->posting_count++;
+
 }
+Posting *get_postings(const Index *index, const char *word) {
+    Term *t = find_term(index, word);     
+    if (t == NULL) {                 
+        return NULL;
+    }
+    return t->postings;                 
+}
+void print_index_statistics(const Index *index) {
+    printf("Unique terms:   %d\n", index->term_count);   
+    printf("Postings:       %d\n", index->posting_count);   
+}
+

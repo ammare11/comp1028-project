@@ -35,13 +35,18 @@ int main(void) {
     printf("posting_count:   %d\n", index->posting_count);
 
    
-    Posting *current = find_term(index, "apple")->postings;
+    Posting *current = get_postings(index, "apple");
     printf("apple:          ");
     while (current != NULL) {
         printf(" doc%d(%d)", current->document_id, current->frequency);
         current = current->next;
     }
     printf("\n");
+
+        printf("kiwi:            %s\n", get_postings(index, "kiwi") == NULL ? "NULL" : "found");
+
+    print_index_statistics(index);
+
 
     free(index);    
     return 0;
