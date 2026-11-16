@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "index.h"
 
 int main(void) {
@@ -48,6 +49,58 @@ int main(void) {
     print_index_statistics(index);
 
 
-    free_index(index); 
+    free_index(index);
+    // a bunch of test with bunch of scenrarios to prove that the program works
+    // test 2: same word many times in one document
+    Index *a = create_index();
+    for (int i = 0; i < 5; i++) {
+        add_occurrence(a, "cat", 1);
+    }
+    printf("\ntest 2: cat 5 times in doc1\n");
+    printf("term_count:    %d (expected 1)\n", a->term_count);
+    printf("posting_count: %d (expected 1)\n", a->posting_count);
+    printf("frequency:     %d (expected 5)\n", get_postings(a, "cat")->frequency);
+    free_index(a);
+
+    // test 3: same word in different documents
+    Index *b = create_index();
+    for (int i = 1; i <= 5; i++) {
+        add_occurrence(b, "dog", i);
+    }
+    printf("\ntest 3: dog once in doc1 to doc5\n");
+    printf("term_count:    %d (expected 1)\n", b->term_count);
+    printf("posting_count: %d (expected 5)\n", b->posting_count);
+
+    Posting *d = get_postings(b, "dog");
+    printf("dog:          ");
+    while (d != NULL) {
+        printf(" doc%d(%d)", d->document_id, d->frequency);
+        d = d->next;
+    }
+    printf("   (expected doc1(1) doc2(1) doc3(1) doc4(1) doc5(1))\n");
+    free_index(b);
+
+    // test 4: an empty index
+    Index *e = create_index();
+    printf("\ntest 4: empty index\n");
+    print_index_statistics(e);
+    printf("find cat:      %s (expected NULL)\n", get_postings(e, "cat") == NULL ? "NULL" : "found");
+    free_index(e);
+    printf("free_index on empty index: OK\n");
+
+    // test 5: member 1 reuses the same buffer for every word
+    Index *f = create_index();
+    char buffer[50];
+    strcpy(buffer, "apple");
+    add_occurrence(f, buffer, 1);
+    strcpy(buffer, "mango");          // overwrite the buffer with the next word
+    add_occurrence(f, buffer, 1);
+    printf("\ntest 5: same buffer reused\n");
+    printf("term_count:    %d (expected 2)\n", f->term_count);
+    printf("first term:    %s (expected mango)\n", f->terms->word);
+    printf("second term:   %s (expected apple)\n", f->terms->next->word);
+    printf("find apple:    %s (expected found)\n", get_postings(f, "apple") == NULL ? "NULL" : "found");
+    free_index(f);
+
     return 0;
 }
