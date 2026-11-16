@@ -48,6 +48,6 @@ int main(void) {
     print_index_statistics(index);
 
 
-    free(index);    
+    free_index(index); 
     return 0;
 }

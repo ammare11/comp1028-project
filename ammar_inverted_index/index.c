@@ -108,4 +108,22 @@ void print_index_statistics(const Index *index) {
     printf("Unique terms:   %d\n", index->term_count);   
     printf("Postings:       %d\n", index->posting_count);   
 }
+void free_index(Index *index) {
+    Term *t = index->terms;
+    while (t != NULL) {
+        // start by d=freeing every posting from this term
+        Posting *p = t->postings;
+        while (p != NULL) {
+            Posting *next_p = p->next;   // save the address of the next posting
+            free(p);                // free current posting
+            p = next_p;                  //  go tot the next one
+        }
+
+        Term *next_t = t->next;
+        free(t->word);                 // free the word string inside the term
+        free(t);                    // free all o fthe term box
+        t = next_t;
+    }
+    free(index);                        // finall free the index
+}
 
