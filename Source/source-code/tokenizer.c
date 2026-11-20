@@ -11,7 +11,14 @@ void normalize_text(char *text) {
     int i = 0;
 
     while (text[i] != '\0') {
-        text[i] = (char)tolower((unsigned char)text[i]);
+        unsigned char c = (unsigned char)text[i];
+
+        if (isalnum(c)) {
+            text[i] = (char)tolower(c);
+        } else {
+            text[i] = ' ';
+        }
+
         i++;
     }
 }
