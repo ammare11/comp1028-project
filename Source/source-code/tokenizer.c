@@ -69,3 +69,32 @@ size_t tokenize(char *text, char *tokens[], size_t max_tokens) {
 
     return count;
 }
+
+
+/* Count all words without modifying the original text */
+size_t count_tokens(const char *text) {
+
+    if (text == NULL) {
+        return 0;
+    }
+
+    size_t count = 0;
+    int inside_word = 0;
+
+    for (size_t i = 0; text[i] != '\0'; i++) {
+
+        unsigned char c = (unsigned char)text[i];
+
+        if (isalnum(c)) {
+            if (!inside_word) {
+                count++;
+                inside_word = 1;
+            }
+        } else {
+            inside_word = 0;
+        }
+    }
+
+    return count;
+}
+

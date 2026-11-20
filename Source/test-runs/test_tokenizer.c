@@ -72,8 +72,18 @@ int main(void) {
     assert(count == 2);
     assert(strcmp(tokens[0], "jeremy") == 0);
     assert(strcmp(tokens[1], "test") == 0);
+    
 
-    printf("All 7 tokenizer test groups passed!\n");
+    // Test 8: Document length counting
+    char document[] = "Jeremy JEREMY test testing test";
+
+    assert(count_tokens(document) == 5);
+    assert(count_tokens("test test testing") == 3);
+    assert(count_tokens("!!! ???") == 0);
+    assert(count_tokens("") == 0);
+    assert(count_tokens(NULL) == 0);
+
+    printf("All 8 tokenizer test groups passed!\n");
 
     return 0;
 }
