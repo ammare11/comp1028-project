@@ -1,19 +1,79 @@
+
 #include <stdio.h>
+#include <string.h>
+#include <assert.h>
 #include "../source-code/tokenizer.h"
 
 int main(void) {
 
-    char text[] = "Hey, GUYS!! JEREMY-is-Testing?";
-
     char *tokens[100];
+    size_t count;
 
-    size_t count = tokenize(text, tokens, 100);
+    // Test 1: Different capitalization
+    char text1[] = "Jeremy JEREMY jeremy";
+    count = tokenize(text1, tokens, 100);
 
-    for (size_t i = 0; i < count; i++) {
-        printf("Token %zu: %s\n", i + 1, tokens[i]);
-    }
+    assert(count == 3);
+    assert(strcmp(tokens[0], "jeremy") == 0);
+    assert(strcmp(tokens[1], "jeremy") == 0);
+    assert(strcmp(tokens[2], "jeremy") == 0);
 
-    printf("Total tokens: %zu\n", count);
+    // Test 2: Similar-looking words
+    char text2[] = "test test testing TESTING";
+    count = tokenize(text2, tokens, 100);
+
+    assert(count == 4);
+    assert(strcmp(tokens[0], "test") == 0);
+    assert(strcmp(tokens[1], "test") == 0);
+    assert(strcmp(tokens[2], "testing") == 0);
+    assert(strcmp(tokens[3], "testing") == 0);
+
+    // Test 3: Words joined together
+    char text3[] = "Jeremy JEREMYjeremy Jeremy123";
+    count = tokenize(text3, tokens, 100);
+
+    assert(count == 3);
+    assert(strcmp(tokens[0], "jeremy") == 0);
+    assert(strcmp(tokens[1], "jeremyjeremy") == 0);
+    assert(strcmp(tokens[2], "jeremy123") == 0);
+
+    // Test 4: Punctuation between words
+    char text4[] = "Jeremy,TEST!!testing?JEREMY";
+    count = tokenize(text4, tokens, 100);
+
+    assert(count == 4);
+    assert(strcmp(tokens[0], "jeremy") == 0);
+    assert(strcmp(tokens[1], "test") == 0);
+    assert(strcmp(tokens[2], "testing") == 0);
+    assert(strcmp(tokens[3], "jeremy") == 0);
+
+    // Test 5: Multiple spaces
+    char text5[] = "   Jeremy     test   testing  ";
+    count = tokenize(text5, tokens, 100);
+
+    assert(count == 3);
+    assert(strcmp(tokens[0], "jeremy") == 0);
+    assert(strcmp(tokens[1], "test") == 0);
+    assert(strcmp(tokens[2], "testing") == 0);
+
+    // Test 6: Empty string and punctuation
+    char text6[] = "!!! ??? ---";
+    count = tokenize(text6, tokens, 100);
+    assert(count == 0);
+
+    char text7[] = "";
+    count = tokenize(text7, tokens, 100);
+    assert(count == 0);
+
+    // Test 7: Maximum token capacity
+    char text8[] = "Jeremy test testing";
+    count = tokenize(text8, tokens, 2);
+
+    assert(count == 2);
+    assert(strcmp(tokens[0], "jeremy") == 0);
+    assert(strcmp(tokens[1], "test") == 0);
+
+    printf("All 7 tokenizer test groups passed!\n");
 
     return 0;
 }
