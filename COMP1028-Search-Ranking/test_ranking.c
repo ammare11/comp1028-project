@@ -1,28 +1,42 @@
 #include <stdio.h>
 #include "ranking.h"
+#include "Source/source-code/tokenizer.h"
 
 // Function to test a search query
+
 void run_query(
-    const char *query_name,
-    const char *query_words[],
-    int word_count,
+    const char *query_text,
     const Index *index,
     int total_docs,
     const int doc_lengths[],
     double avg_length)
 {
-    // Initialise scores
+    // Create a modifiable copy of the query
+    char query_buffer[256];
+
+    snprintf(query_buffer, sizeof(query_buffer),
+             "%s", query_text);
+
+    // Tokenize the query
+    char *tokens[50];
+
+    size_t word_count = tokenize(
+        query_buffer,
+        tokens,
+        50);
+
+    // Initialise BM25 scores
     double scores[4] = {0.0};
 
-    // Store results
     Result results[3];
 
-    // Calculate BM25 for each query word
-    for (int i = 0; i < word_count; i++)
+    // Calculate score for every query word
+    for (size_t i = 0; i < word_count; i++)
     {
+
         score_word(
             index,
-            query_words[i],
+            tokens[i],
             total_docs,
             doc_lengths,
             avg_length,
@@ -36,7 +50,7 @@ void run_query(
         results,
         3);
 
-    printf("\nQuery: %s\n", query_name);
+    printf("\nQuery: %s\n", query_text);
     printf("-------------------------\n");
 
     if (count == 0)
@@ -46,10 +60,9 @@ void run_query(
 
     for (int i = 0; i < count; i++)
     {
-        printf(
-            "doc%d %.4f\n",
-            results[i].document_id,
-            results[i].score);
+        printf("doc%d %.4f\n",
+               results[i].document_id,
+               results[i].score);
     }
 }
 
@@ -86,41 +99,36 @@ int main(void)
     int total_docs = 3;
 
     int doc_lengths[4] = {
-        0, 2, 3, 4};
+        0,
+        2,
+        3,
+        4};
 
     double avg_length = 3.0;
 
-    // 4. Test banana
-    const char *banana[] = {"banana"};
+    // 4. Test single-word queries
 
-    run_query("banana", banana, 1,
-              index, total_docs, doc_lengths, avg_length);
+    run_query("banana", index, total_docs,
+              doc_lengths, avg_length);
 
-    // 5. Test apple
-    const char *apple[] = {"apple"};
+    run_query("apple", index, total_docs,
+              doc_lengths, avg_length);
 
-    run_query("apple", apple, 1,
-              index, total_docs, doc_lengths, avg_length);
+    run_query("mango", index, total_docs,
+              doc_lengths, avg_length);
 
-    // 6. Test mango
-    const char *mango[] = {"mango"};
+    // 5. Test missing word
 
-    run_query("mango", mango, 1,
-              index, total_docs, doc_lengths, avg_length);
+    run_query("kiwi", index, total_docs,
+              doc_lengths, avg_length);
 
-    // 7. Test missing word
-    const char *kiwi[] = {"kiwi"};
+    // 6. Test multiple-word query with tokenizer
 
-    run_query("kiwi", kiwi, 1,
-              index, total_docs, doc_lengths, avg_length);
+    run_query("Apple, BANANA!", index, total_docs,
+              doc_lengths, avg_length);
 
-    // 8. Test multiple words
-    const char *multiple[] = {"apple", "banana"};
+    // 7. Free memory
 
-    run_query("apple banana", multiple, 2,
-              index, total_docs, doc_lengths, avg_length);
-
-    // 9. Free memory
     free_index(index);
 
     return 0;
