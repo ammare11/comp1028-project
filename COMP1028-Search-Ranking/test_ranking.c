@@ -52,3 +52,76 @@ void run_query(
             results[i].score);
     }
 }
+
+int main(void)
+{
+
+    // 1. Create inverted index
+    Index *index = create_index();
+
+    if (index == NULL)
+    {
+        printf("Error creating index.\n");
+        return 1;
+    }
+
+    // 2. Add documents
+
+    // Document 1: apple mango
+    add_occurrence(index, "apple", 1);
+    add_occurrence(index, "mango", 1);
+
+    // Document 2: banana orange banana
+    add_occurrence(index, "banana", 2);
+    add_occurrence(index, "orange", 2);
+    add_occurrence(index, "banana", 2);
+
+    // Document 3: apple banana apple orange
+    add_occurrence(index, "apple", 3);
+    add_occurrence(index, "banana", 3);
+    add_occurrence(index, "apple", 3);
+    add_occurrence(index, "orange", 3);
+
+    // 3. Document information
+    int total_docs = 3;
+
+    int doc_lengths[4] = {
+        0, 2, 3, 4};
+
+    double avg_length = 3.0;
+
+    // 4. Test banana
+    const char *banana[] = {"banana"};
+
+    run_query("banana", banana, 1,
+              index, total_docs, doc_lengths, avg_length);
+
+    // 5. Test apple
+    const char *apple[] = {"apple"};
+
+    run_query("apple", apple, 1,
+              index, total_docs, doc_lengths, avg_length);
+
+    // 6. Test mango
+    const char *mango[] = {"mango"};
+
+    run_query("mango", mango, 1,
+              index, total_docs, doc_lengths, avg_length);
+
+    // 7. Test missing word
+    const char *kiwi[] = {"kiwi"};
+
+    run_query("kiwi", kiwi, 1,
+              index, total_docs, doc_lengths, avg_length);
+
+    // 8. Test multiple words
+    const char *multiple[] = {"apple", "banana"};
+
+    run_query("apple banana", multiple, 2,
+              index, total_docs, doc_lengths, avg_length);
+
+    // 9. Free memory
+    free_index(index);
+
+    return 0;
+}
