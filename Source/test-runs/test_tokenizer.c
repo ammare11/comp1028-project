@@ -120,7 +120,65 @@ int main(void) {
     free(large_tokens);
 
 
-    printf("All 9 tokenizer test groups passed!\n");
+
+    // Test 10: Process a document containing 10000 tokens
+    const size_t target = 10000;
+
+    // Allocate enough memory for the document text
+    char *big_text = malloc(target * 8 + 1);
+
+    if (big_text == NULL) {
+        printf("Text memory allocation failed!\n");
+        return 1;
+    }
+
+    // Generate alternating words: Jeremy TESTING
+    char *p = big_text;
+
+    for (size_t i = 0; i < target; i++) {
+        const char *word = (i % 2 == 0) ? "Jeremy " : "TESTING ";
+
+        size_t length = strlen(word);
+        memcpy(p, word, length);
+        p += length;
+    }
+
+    *p = '\0';
+
+    // Count the words
+    size_t total_10k = count_tokens(big_text);
+    assert(total_10k == 10000);
+
+    // Allocate enough token pointers
+    char **tokens_10k = malloc(total_10k * sizeof *tokens_10k);
+
+    if (tokens_10k == NULL) {
+        free(big_text);
+        printf("Token memory allocation failed!\n");
+        return 1;
+    }
+
+    // Tokenize the entire document
+    size_t extracted_10k = tokenize(big_text, tokens_10k, total_10k);
+
+    assert(extracted_10k == 10000);
+
+    // Verify every token
+    for (size_t i = 0; i < extracted_10k; i++) {
+        if (i % 2 == 0) {
+            assert(strcmp(tokens_10k[i], "jeremy") == 0);
+        } else {
+            assert(strcmp(tokens_10k[i], "testing") == 0);
+        }
+    }
+
+    printf("Large document test passed: %zu tokens\n", extracted_10k);
+
+    // Release allocated memory
+    free(tokens_10k);
+    free(big_text);
+
+    printf("All 10 tokenizer test groups passed!\n");
 
     return 0;
 }
