@@ -121,6 +121,49 @@ bool load_collection(const char *list_path) {
     return true;
 }
 
+bool build_index(void) {
+    if (my_index != NULL) {
+        free_index(my_index);
+    }
+    my_index = create_index();
+    if (my_index == NULL) {
+        printf("Not enough memory to build the index.\n");
+        return false;
+    }
+
+    long sum = 0;
+    for (int d = 1; d <= total_docs; d++) {
+        // count_tokens must run first because tokenize modifies its input
+        size_t n = count_tokens(doc_texts[d]);
+        doc_lengths[d] = (int)n;
+        sum += (long)n;
+
+        char *copy = malloc(strlen(doc_texts[d]) + 1);
+        char **tokens = malloc((n + 1) * sizeof(char *));
+        if (copy == NULL || tokens == NULL) {
+            free(copy);
+            free(tokens);
+            free_index(my_index);
+            my_index = NULL;
+            printf("Not enough memory to build the index.\n");
+            return false;
+        }
+        strcpy(copy, doc_texts[d]);
+
+        size_t got = tokenize(copy, tokens, n + 1);
+        for (size_t i = 0; i < got; i++) {
+            add_occurrence(my_index, tokens[i], d);
+        }
+
+        free(tokens);
+        free(copy);
+    }
+
+    avg_length = (double)sum / total_docs;
+    printf("Index built: %d terms, %d postings\n", my_index->term_count, my_index->posting_count);
+    return true;
+}
+
 int main(void){
     int user_choice;
     bool loop = true;
@@ -170,7 +213,8 @@ int main(void){
                     printf("\nBuilding index failed. Please load the document first (option 1).\n");
                 } else {
                     printf("\n------------ Building Inverted Index ------------\n");
-                    index_built = true; 
+                    index_built = build_index();
+                    searched = false;
                 }
                 break;
                  
