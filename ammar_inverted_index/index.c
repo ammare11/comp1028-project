@@ -80,19 +80,61 @@ void add_occurrence(Index *index, const char *word, int document_id){ //adds a n
         return;
     }
     Posting *last = t->postings;// now we start another case where that if the term x is found in the index
-    while (last->next != NULL) {// walk until we stand on the last posting box
+    while (last->next != NULL) {//this walks until we are on the last posting box
         last = last->next;
     }
 
-    if (last->document_id == document_id) {// same document as the last box so we just count it again
+    if (last->document_id == document_id) {//if its the same document as the last box we just add 1 to the frequency
         last->frequency++;
         return;
     }
 
-    Posting *p = create_posting(document_id);// new document so we make a new box with frequency 1
+    Posting *p = create_posting(document_id);//if its a new document we make a new box with frequency 1
     if (p == NULL) {
         return;
     }
-    last->next = p;// hook the new box after the last one
+    last->next = p;//this puts the new box after the last one
     index->posting_count++;
+
 }
+Posting *get_postings(const Index *index, const char *word) {
+    Term *t = find_term(index, word);     
+    if (t == NULL) {                 
+        return NULL;
+    }
+    return t->postings;                 
+}
+void print_index_statistics(const Index *index) {//this prints the unique terms, postings and total words
+    int total_words = 0;
+    Term *t = index->terms;
+    while (t != NULL) {
+        Posting *p = t->postings;
+        while (p != NULL) {
+            total_words += p->frequency;//adding all the frequencies gives the total words
+            p = p->next;
+        }
+        t = t->next;
+    }
+    printf("Unique terms:   %d\n", index->term_count);
+    printf("Postings:       %d\n", index->posting_count);
+    printf("Total words:    %d\n", total_words);
+}
+void free_index(Index *index) {
+    Term *t = index->terms;
+    while (t != NULL) {
+        // start by d=freeing every posting from this term
+        Posting *p = t->postings;
+        while (p != NULL) {
+            Posting *next_p = p->next;   // save the address of the next posting
+            free(p);                // free current posting
+            p = next_p;                  //  go tot the next one
+        }
+
+        Term *next_t = t->next;
+        free(t->word);                 // free the word string inside the term
+        free(t);                    // free all o fthe term box
+        t = next_t;
+    }
+    free(index);                        // finall free the index
+}
+
