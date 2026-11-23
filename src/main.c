@@ -244,6 +244,26 @@ bool search_documents(void) {
     return true;
 }
 
+void save_report(void) {
+    FILE *f = fopen("reports/results.txt", "w");
+    if (f == NULL) {
+        printf("Cannot write reports/results.txt. Run the program from the project root.\n");
+        return;
+    }
+
+    fprintf(f, "Query: %s\n", last_query);
+    fprintf(f, "Matching documents: %d\n", last_match_count);
+    if (last_result_count == 0) {
+        fprintf(f, "No results\n");
+    }
+    for (int i = 0; i < last_result_count; i++) {
+        int id = last_results[i].document_id;
+        fprintf(f, "%d. doc%d (%s) score %.4f\n", i + 1, id, doc_paths[id], last_results[i].score);
+    }
+    fclose(f);
+    printf("Saved to reports/results.txt\n");
+}
+
 int main(void){
     int user_choice;
     bool loop = true;
@@ -334,6 +354,7 @@ int main(void){
                     printf("\nSaving results failed. Please do the search query first (option 4).\n");
                 } else {
                     printf("\n------------ Saving Results ------------\n");
+                    save_report();
                 }
                 break;
                 
