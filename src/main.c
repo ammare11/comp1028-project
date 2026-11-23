@@ -6,6 +6,7 @@
 #include "../ammar_inverted_index/index.h"
 #include "../Source/source-code/tokenizer.h"
 #include "../COMP1028-Search-Ranking/ranking.h"
+#include "benchmark.h"
 
 #define MAX_DOCS 1000
 #define MAX_PATH 256
@@ -17,6 +18,8 @@ int doc_lengths[MAX_DOCS + 1];
 int total_docs = 0;
 double avg_length = 0.0;
 Index *my_index = NULL;
+double last_build_seconds = 0.0;
+double last_search_seconds = -1.0;
 
 
 void display_menu(){
@@ -217,12 +220,14 @@ bool search_documents(void) {
         return false;
     }
 
+    clock_t start = clock();
     for (size_t i = 0; i < word_count; i++) {
         score_word(my_index, words[i], total_docs, doc_lengths, avg_length, scores);
     }
 
     // rank_results keeps the first docs when full, so rank all docs and trim afterwards
     int matches = rank_results(scores, total_docs, results, total_docs);
+    last_search_seconds = elapsed_seconds(start);
     int shown = matches < TOP_RESULTS ? matches : TOP_RESULTS;
 
     strcpy(last_query, original);
@@ -313,7 +318,13 @@ int main(void){
                     printf("\nBuilding index failed. Please load the document first (option 1).\n");
                 } else {
                     printf("\n------------ Building Inverted Index ------------\n");
+                    clock_t build_start = clock();
                     index_built = build_index();
+                    last_build_seconds = elapsed_seconds(build_start);
+                    last_search_seconds = -1.0;
+                    if (index_built) {
+                        printf("Index built in %.4f seconds\n", last_build_seconds);
+                    }
                     searched = false;
                 }
                 break;
@@ -326,6 +337,7 @@ int main(void){
                     print_index_statistics(my_index);
                     printf("Documents:      %d\n", total_docs);
                     printf("Avg length:     %.2f words\n", avg_length);
+                    print_benchmark(total_docs, my_index, last_build_seconds, last_search_seconds);
                 }
                 break;
                 
