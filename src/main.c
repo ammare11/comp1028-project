@@ -183,6 +183,67 @@ void view_document(void) {
     printf("%s\n", doc_texts[id]);
 }
 
+#define MAX_QUERY 512
+#define MAX_QUERY_WORDS 50
+#define TOP_RESULTS 10
+
+char last_query[MAX_QUERY];
+Result last_results[TOP_RESULTS];
+int last_result_count = 0;
+int last_match_count = 0;
+
+bool search_documents(void) {
+    char query[MAX_QUERY];
+    char original[MAX_QUERY];
+    char *words[MAX_QUERY_WORDS];
+
+    if (!read_line("Search: ", query, MAX_QUERY)) {
+        return false;
+    }
+    strcpy(original, query);
+
+    size_t word_count = tokenize(query, words, MAX_QUERY_WORDS);
+    if (word_count == 0) {
+        printf("Please enter at least one word.\n");
+        return false;
+    }
+
+    double *scores = calloc(total_docs + 1, sizeof(double));
+    Result *results = malloc(total_docs * sizeof(Result));
+    if (scores == NULL || results == NULL) {
+        free(scores);
+        free(results);
+        printf("Not enough memory to search.\n");
+        return false;
+    }
+
+    for (size_t i = 0; i < word_count; i++) {
+        score_word(my_index, words[i], total_docs, doc_lengths, avg_length, scores);
+    }
+
+    // rank_results keeps the first docs when full, so rank all docs and trim afterwards
+    int matches = rank_results(scores, total_docs, results, total_docs);
+    int shown = matches < TOP_RESULTS ? matches : TOP_RESULTS;
+
+    strcpy(last_query, original);
+    last_match_count = matches;
+    last_result_count = shown;
+    for (int i = 0; i < shown; i++) {
+        last_results[i] = results[i];
+    }
+    free(results);
+    free(scores);
+
+    if (shown == 0) {
+        printf("No results\n");
+    }
+    for (int i = 0; i < shown; i++) {
+        int id = last_results[i].document_id;
+        printf("%d. doc%d (%s) score %.4f\n", i + 1, id, doc_paths[id], last_results[i].score);
+    }
+    return true;
+}
+
 int main(void){
     int user_choice;
     bool loop = true;
@@ -253,7 +314,9 @@ int main(void){
                     printf("\nSearching failed. Please build the index first (option 2).\n");
                 } else {
                     printf("\n------------ Search Query ------------\n");
-                    searched = true; 
+                    if (search_documents()) {
+                        searched = true;
+                    }
                 }
                 break;
                 
