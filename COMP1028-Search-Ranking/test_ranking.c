@@ -1,6 +1,8 @@
 #include <stdio.h>
 #include "ranking.h"
-#include "Source/source-code/tokenizer.h"
+#include "../Source/source-code/tokenizer.h"
+#include <assert.h>
+#include "../ammar_inverted_index/index.h"
 
 // Function to test a search query
 
@@ -65,9 +67,28 @@ void run_query(
                results[i].score);
     }
 }
+void test_top_n(void)
+{
+    double scores[] = {0, 0.1, 0.2, 0.3, 0.9, 0.8};
+
+    Result results[2];
+
+    int count = rank_results(scores, 5, results, 2);
+
+    assert(count == 2);
+
+    assert(results[0].document_id == 4);
+    assert(results[0].score == 0.9);
+
+    assert(results[1].document_id == 5);
+    assert(results[1].score == 0.8);
+
+    printf("PASS: Top-N ranking test\n");
+}
 
 int main(void)
 {
+    test_top_n();
 
     // 1. Create inverted index
     Index *index = create_index();
