@@ -164,6 +164,25 @@ bool build_index(void) {
     return true;
 }
 
+void view_document(void) {
+    int id;
+    printf("Enter document ID (1-%d): ", total_docs);
+    fflush(stdout);
+
+    int read_count = scanf("%d", &id);
+    if (read_count == EOF) {
+        return;
+    }
+    clear_input();
+
+    if (read_count != 1 || id < 1 || id > total_docs) {
+        printf("Invalid document ID.\n");
+        return;
+    }
+    printf("%s\n", doc_paths[id]);
+    printf("%s\n", doc_texts[id]);
+}
+
 int main(void){
     int user_choice;
     bool loop = true;
@@ -223,6 +242,9 @@ int main(void){
                     printf("\nShowing statistics failed. Please build the index first (option 2).\n");
                 } else {
                     printf("\n------------ Showing Statistics ------------\n");
+                    print_index_statistics(my_index);
+                    printf("Documents:      %d\n", total_docs);
+                    printf("Avg length:     %.2f words\n", avg_length);
                 }
                 break;
                 
@@ -240,6 +262,7 @@ int main(void){
                     printf("\nViewing document failed. Please load the document first (option 1).\n");
                 } else {
                     printf("\n------------ Viewing Documents ------------\n");
+                    view_document();
                 }
                 break;
                 
@@ -262,6 +285,11 @@ int main(void){
         }    
 
     } while (loop);
+
+    if (my_index != NULL) {
+        free_index(my_index);
+    }
+    free_documents();
     
     return 0;
     
