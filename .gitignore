@@ -1,1 +1,18 @@
 
+*.exe
+*.out
+
+*.o
+*.obj
+
+build/
+bin/
+Debug/
+Release/
+
+.DS_Store
+Thumbs.db
+
+.vscode/*
+>>>>>>> origin/main
+
