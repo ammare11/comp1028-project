@@ -1,5 +1,23 @@
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <stdbool.h>
+#include <time.h>
+#include "../ammar_inverted_index/index.h"
+#include "../Source/source-code/tokenizer.h"
+#include "../COMP1028-Search-Ranking/ranking.h"
+
+#define MAX_DOCS 1000
+#define MAX_PATH 256
+
+// Document IDs start at 1, so slot 0 of each array is unused
+char *doc_paths[MAX_DOCS + 1];
+char *doc_texts[MAX_DOCS + 1];
+int doc_lengths[MAX_DOCS + 1];
+int total_docs = 0;
+double avg_length = 0.0;
+Index *my_index = NULL;
+
 
 void display_menu(){
     printf("\n------------------------------------------\n");
