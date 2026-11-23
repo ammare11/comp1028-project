@@ -33,20 +33,117 @@ void display_menu(){
     printf("------------------------------------------\n");
 }
 
+void clear_input(void) {
+    int c;
+    while ((c = getchar()) != '\n' && c != EOF);
+}
+
+bool read_line(const char *prompt, char *buffer, int size) {
+    printf("%s", prompt);
+    fflush(stdout);
+    if (fgets(buffer, size, stdin) == NULL) {
+        return false;
+    }
+    if (strchr(buffer, '\n') == NULL) {
+        clear_input();
+    }
+    buffer[strcspn(buffer, "\r\n")] = '\0';
+    return true;
+}
+
+char *read_file(const char *path) {
+    FILE *f = fopen(path, "rb");
+    if (f == NULL) {
+        return NULL;
+    }
+    fseek(f, 0, SEEK_END);
+    long size = ftell(f);
+    fseek(f, 0, SEEK_SET);
+
+    char *text = malloc(size + 1);
+    if (text == NULL) {
+        fclose(f);
+        return NULL;
+    }
+    size_t got = fread(text, 1, size, f);
+    text[got] = '\0';
+    fclose(f);
+    return text;
+}
+
+void free_documents(void) {
+    for (int d = 1; d <= total_docs; d++) {
+        free(doc_texts[d]);
+        free(doc_paths[d]);
+    }
+    total_docs = 0;
+}
+
+bool load_collection(const char *list_path) {
+    FILE *list = fopen(list_path, "r");
+    if (list == NULL) {
+        printf("Cannot open list file: %s\n", list_path);
+        return false;
+    }
+
+    if (my_index != NULL) {
+        free_index(my_index);
+        my_index = NULL;
+    }
+    free_documents();
+
+    char line[MAX_PATH];
+    while (total_docs < MAX_DOCS && fgets(line, MAX_PATH, list) != NULL) {
+        line[strcspn(line, "\r\n")] = '\0';
+        if (line[0] == '\0') {
+            continue;
+        }
+
+        char *text = read_file(line);
+        if (text == NULL) {
+            printf("Cannot open %s, skipped\n", line);
+            continue;
+        }
+        char *path = malloc(strlen(line) + 1);
+        if (path == NULL) {
+            free(text);
+            continue;
+        }
+        strcpy(path, line);
+
+        total_docs++;
+        doc_texts[total_docs] = text;
+        doc_paths[total_docs] = path;
+    }
+    fclose(list);
+
+    printf("Loaded %d documents\n", total_docs);
+    return true;
+}
+
 int main(void){
     int user_choice;
     bool loop = true;
     bool doc_loaded = false;
     bool index_built = false;
     bool searched = false;
+    char list_path[MAX_PATH];
     
     do {
         display_menu(); 
         printf("Enter the number of the functionality that you want to use:");  
 
-        if (scanf("%d",&user_choice) != 1) {
+        fflush(stdout);
+
+        int read_count = scanf("%d",&user_choice);
+        if (read_count == EOF) {
+            loop = false;
+            continue;
+        }
+        clear_input();
+
+        if (read_count != 1) {
             printf("Please enter an integer only.\n");
-            while (getchar() != '\n');
             continue;
         }
 
@@ -54,7 +151,18 @@ int main(void){
         switch (user_choice){
             case 1:
                 printf("\n------------ Loading Document Collection ------------\n");
-                doc_loaded = true; 
+                if (!read_line("List file (Enter for data/collection.txt): ", list_path, MAX_PATH)) {
+                    loop = false;
+                    break;
+                }
+                if (list_path[0] == '\0') {
+                    strcpy(list_path, "data/collection.txt");
+                }
+                if (load_collection(list_path)) {
+                    doc_loaded = total_docs > 0;
+                    index_built = false;
+                    searched = false;
+                }
                 break;
                 
             case 2:
