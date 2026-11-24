@@ -1,4 +1,3 @@
-
 *.exe
 *.out
 
@@ -14,5 +13,5 @@ Release/
 Thumbs.db
 
 .vscode/*
->>>>>>> origin/main
+
 
