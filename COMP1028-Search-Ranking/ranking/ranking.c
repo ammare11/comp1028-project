@@ -1,6 +1,66 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include "ranking.h"
 #include "bm25/bm25.h"
+
+void apply_boolean_filter(const Index *index,
+                          const char *query_words[],
+                          size_t word_count,
+                          QueryMode mode,
+                          int total_docs,
+                          double scores[])
+{
+    if (index == NULL || query_words == NULL ||
+        scores == NULL || total_docs <= 0)
+    {
+        for (int d = 1; d <= total_docs; d++)
+        {
+            scores[d] = 0.0;
+        }
+        return;
+    }
+
+    int *hits = calloc((size_t)total_docs + 1, sizeof(int));
+    if (hits == NULL)
+    {
+        for (int d = 1; d <= total_docs; d++)
+        {
+            scores[d] = 0.0;
+        }
+        return;
+    }
+
+    for (size_t i = 0; i < word_count; i++)
+    {
+        Posting *posting = get_postings(index, query_words[i]);
+
+        while (posting != NULL)
+        {
+            if (posting->document_id >= 1 &&
+                posting->document_id <= total_docs)
+            {
+                hits[posting->document_id]++;
+            }
+
+            posting = posting->next;
+        }
+    }
+
+    for (int d = 1; d <= total_docs; d++)
+    {
+        int passes =
+            mode == QUERY_AND
+                ? (word_count > 0 && hits[d] == (int)word_count)
+                : hits[d] >= 1;
+
+        if (!passes)
+        {
+            scores[d] = 0.0;
+        }
+    }
+
+    free(hits);
+}
 
 /*
     score_word

@@ -3,6 +3,7 @@
 #include "../Source/source-code/tokenizer.h"
 #include <assert.h>
 #include "../ammar_inverted_index/index.h"
+#include <string.h>
 
 // Function to test a search query
 
@@ -32,18 +33,75 @@ void run_query(
 
     Result results[3];
 
-    // Calculate score for every query word
+    QueryMode mode = QUERY_OR;
+    int has_and = 0;
+    int has_or = 0;
+    const char *query_words[50];
+    size_t query_word_count = 0;
+
+    // Operators are lowercase after tokenization.
     for (size_t i = 0; i < word_count; i++)
     {
+        if (strcmp(tokens[i], "and") == 0)
+        {
+            has_and = 1;
+            continue;
+        }
 
+        if (strcmp(tokens[i], "or") == 0)
+        {
+            has_or = 1;
+            continue;
+        }
+
+        int duplicate = 0;
+        for (size_t j = 0; j < query_word_count; j++)
+        {
+            if (strcmp(query_words[j], tokens[i]) == 0)
+            {
+                duplicate = 1;
+                break;
+            }
+        }
+
+        if (!duplicate)
+        {
+            query_words[query_word_count++] = tokens[i];
+        }
+    }
+
+    if (has_and && has_or)
+    {
+        printf("\nQuery: %s\n", query_text);
+        printf("-------------------------\n");
+        printf("Mixed AND/OR queries are not supported.\n");
+        return;
+    }
+
+    if (has_and)
+    {
+        mode = QUERY_AND;
+    }
+
+    // Score each unique query word once with BM25.
+    for (size_t i = 0; i < query_word_count; i++)
+    {
         score_word(
             index,
-            tokens[i],
+            query_words[i],
             total_docs,
             doc_lengths,
             avg_length,
             scores);
     }
+
+    apply_boolean_filter(
+        index,
+        query_words,
+        query_word_count,
+        mode,
+        total_docs,
+        scores);
 
     // Rank documents
     int count = rank_results(
@@ -148,7 +206,20 @@ int main(void)
     run_query("Apple, BANANA!", index, total_docs,
               doc_lengths, avg_length);
 
-    // 7. Free memory
+    // 7. Boolean query tests
+    run_query("apple AND banana", index, total_docs,
+              doc_lengths, avg_length);
+
+    run_query("apple OR banana", index, total_docs,
+              doc_lengths, avg_length);
+
+    run_query("mango AND orange", index, total_docs,
+              doc_lengths, avg_length);
+
+    run_query("energy energy", index, total_docs,
+              doc_lengths, avg_length);
+
+    // 8. Free memory
 
     free_index(index);
 
