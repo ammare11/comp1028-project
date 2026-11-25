@@ -1,5 +1,9 @@
 #include "search.h"
 #include <windows.h>
+#include <stdio.h>
+#include <ctype.h>
+#include <stddef.h>
+#include <string.h>
 
 int main(void)
 {
@@ -35,8 +39,7 @@ void searchAllDocuments(const char *folder, const char *keyword)
     }
 
     // Build a Windows file-search pattern for .txt files.
-    if (snprintf(pattern, sizeof(pattern), "%s/*.txt", folder) >=
-        (int)sizeof(pattern))
+    if (snprintf(pattern, sizeof(pattern), "%s/*.txt", folder) >= (int)sizeof(pattern))
     {
         printf("Document folder path is too long.\n");
         return;
@@ -58,9 +61,7 @@ void searchAllDocuments(const char *folder, const char *keyword)
             continue;
         }
 
-        if (snprintf(file_path, sizeof(file_path), "%s/%s",
-                     folder, find_data.cFileName) >=
-            (int)sizeof(file_path))
+        if (snprintf(file_path, sizeof(file_path), "%s/%s", folder, find_data.cFileName) >= (int)sizeof(file_path))
         {
             printf("Could not open file: path is too long.\n");
             continue;

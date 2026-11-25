@@ -5,6 +5,8 @@
 #include <string.h>
 #include <ctype.h>
 #include <stddef.h>
+#include <windows.h>
+#include <stdlib.h>
 
 // Converts a string to lowercase.
 void convertToLowercase(char str[]);
