@@ -3,7 +3,7 @@
 #include <string.h>
 #include "index.h"
 // helper functions that can only be accesed inside the file
-char *copy_word(const char *word) { //this makes it own copy of the work
+char *copy_word(const char *word) { //this makes it own copy of the word
     char *copy = malloc(strlen(word) + 1);
     if (copy == NULL) {
         return NULL;// if ter is no memory avaulabe
@@ -57,7 +57,7 @@ Term *find_term(const Index *index, const char *word) {
     }
     return NULL;
 }
-void add_occurrence(Index *index, const char *word, int document_id){ //adds a new occurence buet with tow conditions 
+void add_occurrence(Index *index, const char *word, int document_id){ //adds a new occurence buet with two conditions 
    Term *t = find_term(index, word);
 
     if (t == NULL) {//t= null means that the term has nort been found throughtout the index
