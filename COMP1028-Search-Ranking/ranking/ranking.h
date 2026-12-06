@@ -1,7 +1,7 @@
 #ifndef RANKING_H
 #define RANKING_H
 
-#include "../ammar_inverted_index/index.h"
+#include "../../ammar_inverted_index/index.h"
 
 // One search result: a document and its BM25 score
 typedef struct
@@ -15,6 +15,11 @@ typedef enum
     QUERY_OR,
     QUERY_AND
 } QueryMode;
+
+// Copies query words into unique_words, preserving their first-seen order.
+size_t remove_duplicate_words(const char *words[],
+                              size_t word_count,
+                              const char *unique_words[]);
 
 // Scores every document for ONE query word with BM25.
 void score_word(const Index *index, const char *word,

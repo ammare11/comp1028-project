@@ -1,7 +1,44 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "ranking.h"
 #include "../bm25/bm25.h"
+
+size_t remove_duplicate_words(const char *words[],
+                              size_t word_count,
+                              const char *unique_words[])
+{
+    if (words == NULL || unique_words == NULL)
+    {
+        return 0;
+    }
+
+    size_t unique_count = 0;
+    for (size_t i = 0; i < word_count; i++)
+    {
+        if (words[i] == NULL)
+        {
+            continue;
+        }
+
+        int is_duplicate = 0;
+        for (size_t j = 0; j < unique_count; j++)
+        {
+            if (strcmp(unique_words[j], words[i]) == 0)
+            {
+                is_duplicate = 1;
+                break;
+            }
+        }
+
+        if (!is_duplicate)
+        {
+            unique_words[unique_count++] = words[i];
+        }
+    }
+
+    return unique_count;
+}
 
 void apply_boolean_filter(const Index *index,
                           const char *query_words[],

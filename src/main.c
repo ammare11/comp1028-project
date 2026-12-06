@@ -6,7 +6,7 @@
 #include <time.h>
 #include "../ammar_inverted_index/index.h"
 #include "../Source/source-code/tokenizer.h"
-#include "../COMP1028-Search-Ranking/ranking.h"
+#include "../COMP1028-Search-Ranking/ranking/ranking.h"
 #include "../COMP1028-Search-Ranking/bm25/bm25.h"
 #include "benchmark.h"
 
@@ -444,8 +444,8 @@ void linear_score_word(const char *word, int tf[], double scores[]) {
 
 // does one whole search and returns how many documents matched
 // linear = true means search without the index
-int run_search(bool linear, char *words[], size_t word_count,
-               double scores[], int tf[], Result results[]) {
+int run_search(bool linear, const char *words[], size_t word_count,
+               QueryMode mode, double scores[], int tf[], Result results[]) {
     // reset scores from the last search
     for (int d = 0; d <= total_docs; d++) {
         scores[d] = 0.0;
@@ -457,6 +457,7 @@ int run_search(bool linear, char *words[], size_t word_count,
             score_word(my_index, words[i], total_docs, doc_lengths, avg_length, scores);
         }
     }
+    apply_boolean_filter(my_index, words, word_count, mode, total_docs, scores);
     // rank all documents first, then we only show the top 10 later
     return rank_results(scores, total_docs, results, total_docs);
 }
@@ -465,8 +466,9 @@ int run_search(bool linear, char *words[], size_t word_count,
 // so we run it many times until 0.2 seconds pass and then divide by the number of runs
 #define MIN_TIMING_SECONDS 0.2
 
-double time_search(bool linear, char *words[], size_t word_count,
-                   double scores[], int tf[], Result results[], long *runs_out) {
+double time_search(bool linear, const char *words[], size_t word_count,
+                   QueryMode mode, double scores[], int tf[],
+                   Result results[], long *runs_out) {
     long runs = 0;
     long batch = 1;
     double seconds;
@@ -474,7 +476,8 @@ double time_search(bool linear, char *words[], size_t word_count,
 
     while (true) {
         for (long i = 0; i < batch; i++) {
-            run_search(linear, words, word_count, scores, tf, results);
+            run_search(linear, words, word_count, mode,
+                       scores, tf, results);
         }
         runs += batch;
         seconds = elapsed_seconds(start);
@@ -491,16 +494,47 @@ double time_search(bool linear, char *words[], size_t word_count,
 bool search_documents(void) {
     char query[MAX_QUERY];
     char original[MAX_QUERY];
-    char *words[MAX_QUERY_WORDS];
+    char *tokens[MAX_QUERY_WORDS];
+    const char *parsed_words[MAX_QUERY_WORDS];
+    const char *words[MAX_QUERY_WORDS];
 
     if (!read_line("Search: ", query, MAX_QUERY)) {
         return false;
     }
     strcpy(original, query);   // keep the query as typed because tokenize changes it
 
-    size_t word_count = tokenize(query, words, MAX_QUERY_WORDS);
-    if (word_count == 0) {
+    size_t token_count = tokenize(query, tokens, MAX_QUERY_WORDS);
+    if (token_count == 0) {
         printf("Please enter at least one word.\n");
+        return false;
+    }
+
+    QueryMode mode = QUERY_OR;
+    bool has_and = false;
+    bool has_or = false;
+    size_t parsed_word_count = 0;
+    for (size_t i = 0; i < token_count; i++) {
+        if (strcmp(tokens[i], "and") == 0) {
+            has_and = true;
+        } else if (strcmp(tokens[i], "or") == 0) {
+            has_or = true;
+        } else {
+            parsed_words[parsed_word_count++] = tokens[i];
+        }
+    }
+
+    if (has_and && has_or) {
+        printf("Mixed AND/OR queries are not supported.\n");
+        return false;
+    }
+    if (has_and) {
+        mode = QUERY_AND;
+    }
+
+    size_t word_count = remove_duplicate_words(
+        parsed_words, parsed_word_count, words);
+    if (word_count == 0) {
+        printf("Please enter at least one search term.\n");
         return false;
     }
 
@@ -519,7 +553,8 @@ bool search_documents(void) {
     }
 
     // normal search using the index
-    int matches = run_search(false, words, word_count, scores, tf, results);
+    int matches = run_search(false, words, word_count, mode,
+                             scores, tf, results);
     // show 10 at most
     int shown = matches;
     if (shown > TOP_RESULTS) {
@@ -527,7 +562,8 @@ bool search_documents(void) {
     }
 
     // linear search should give the same documents in the same order, check that it does
-    int linear_matches = run_search(true, words, word_count, scores, tf, linear_results);
+    int linear_matches = run_search(true, words, word_count, mode,
+                                    scores, tf, linear_results);
     bool same = (linear_matches == matches);
     for (int i = 0; same && i < matches; i++) {
         if (linear_results[i].document_id != results[i].document_id) {
@@ -554,8 +590,10 @@ bool search_documents(void) {
     // time both searches to compare them
     long index_runs;
     long linear_runs;
-    last_search_seconds = time_search(false, words, word_count, scores, tf, results, &index_runs);
-    last_linear_seconds = time_search(true, words, word_count, scores, tf, linear_results, &linear_runs);
+    last_search_seconds = time_search(false, words, word_count, mode,
+                                      scores, tf, results, &index_runs);
+    last_linear_seconds = time_search(true, words, word_count, mode,
+                                     scores, tf, linear_results, &linear_runs);
 
     // * 1e6 changes seconds into microseconds (us)
     printf("\nIndex search: %.2f us per search (average of %ld runs)\n",
