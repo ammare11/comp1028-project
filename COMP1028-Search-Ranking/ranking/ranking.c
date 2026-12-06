@@ -1,7 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include "ranking.h"
-#include "bm25/bm25.h"
+#include "../bm25/bm25.h"
 
 void apply_boolean_filter(const Index *index,
                           const char *query_words[],
