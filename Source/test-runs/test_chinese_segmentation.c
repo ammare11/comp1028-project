@@ -28,7 +28,6 @@ void segment_chinese(const char *text) {
 
         size_t longest = 0;
 
-        // find longest matching word
         for (size_t i = 0; i < dict_count; i++) {
 
             size_t length = strlen(dictionary[i]);

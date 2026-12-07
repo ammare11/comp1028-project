@@ -1,8 +1,9 @@
-#include <stdio.h>
+#include <ctype.h>
+#include <stdint.h>
+#include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
-#include <assert.h>
-#include "../source-code/tokenizer.h"
+#include "tokenizer.h"
 
 int main(void) {
 
