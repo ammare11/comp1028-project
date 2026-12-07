@@ -102,5 +102,28 @@ int main(void) {
     printf("find apple:    %s (expected found)\n", get_postings(f, "apple") == NULL ? "NULL" : "found");
     free_index(f);
 
+        //test 6 this checks that save_index and load_index give back the same index
+    Index *s = create_index();
+    add_occurrence(s, "apple", 1);
+    add_occurrence(s, "mango", 1);
+    add_occurrence(s, "apple", 3);
+    add_occurrence(s, "apple", 3);
+    printf("\ntest 6: save and load\n");
+    printf("save:          %d (expected 1)\n", save_index(s, "test_saved_index.txt"));
+    free_index(s);
+
+    Index *l = load_index("test_saved_index.txt");
+    printf("load:          %s (expected found)\n", l == NULL ? "NULL" : "found");
+    printf("term_count:    %d (expected 2)\n", l->term_count);
+    printf("posting_count: %d (expected 3)\n", l->posting_count);
+    Posting *q = get_postings(l, "apple");
+    printf("apple:        ");
+    while (q != NULL) {
+        printf(" doc%d(%d)", q->document_id, q->frequency);
+        q = q->next;
+    }
+    printf("   (expected doc1(1) doc3(2))\n");
+    free_index(l);
+    printf("missing file:  %s (expected NULL)\n", load_index("no_such_file.txt") == NULL ? "NULL" : "found");
     return 0;
 }
