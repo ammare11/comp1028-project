@@ -137,4 +137,100 @@ void free_index(Index *index) {
     }
     free(index);                        // finall free the index
 }
+int save_index(const Index *index, const char *filename) {//this saves the whole index into a text file
+    if (index == NULL || filename == NULL) {
+        return 0;
+    }
+    FILE *f = fopen(filename, "w");//this opens the file for writing
+    if (f == NULL) {//if the file could not be opened we stop
+        return 0;//0 means saving failed
+    }
+    fprintf(f, "INDEX %d %d\n", index->term_count, index->posting_count);//the first line has the number of terms and postings
+
+    Term *t = index->terms;
+    while (t != NULL) {
+        //this counts how many postings the term has before writing them
+        int count = 0;
+        Posting *p = t->postings;
+        while (p != NULL) {
+            count++;
+            p = p->next;
+        }
+        fprintf(f, "%s %d\n", t->word, count);//this writes the word and how many postings it has
+
+        //now we walk the postings again and write each one
+        p = t->postings;
+        while (p != NULL) {
+            fprintf(f, "%d %d\n", p->document_id, p->frequency);//each line is the document id and the frequency
+            p = p->next;
+        }
+        t = t->next;
+    }
+    fclose(f);//this closes the file when we are done
+    return 1;
+}
+Index *load_index(const char *filename) {//this reads the file and builds the index again in memory
+    if (filename == NULL) {
+        return NULL;
+    }
+    FILE *f = fopen(filename, "r");//this opens the file for reading
+    if (f == NULL) {
+        return NULL;
+    }
+    int term_total = 0, posting_total = 0;
+    if (fscanf(f, "INDEX %d %d", &term_total, &posting_total) != 2) {//if the first line is not right the file is not an index
+        fclose(f);
+        return NULL;
+    }
+    Index *index = create_index();
+    if (index == NULL) {
+        fclose(f);
+        return NULL;
+    }
+
+    char word[1024];
+    int count;
+    for (int i = 0; i < term_total; i++) {
+        if (fscanf(f, "%1023s %d", word, &count) != 2) {//this reads the word and how many postings it has
+            free_index(index);
+            fclose(f);
+            return NULL;
+        }
+        Term *t = create_term(word);
+        if (t == NULL) {
+            free_index(index);
+            fclose(f);
+            return NULL;
+        }
+        t->next = index->terms;//same as add_occurrence the new term points to the old first term
+        index->terms = t;//this puts the new term at the start of the index
+        index->term_count++;
+
+        Posting *last = NULL;//this term has no postings yet
+        for (int j = 0; j < count; j++) {
+            int doc, freq;
+            if (fscanf(f, "%d %d", &doc, &freq) != 2) {
+                free_index(index);
+                fclose(f);
+                return NULL;
+            }
+            Posting *p = create_posting(doc);//this makes a new box for the document
+            if (p == NULL) {
+                free_index(index);
+                fclose(f);
+                return NULL;
+            }
+            p->frequency = freq;//create_posting sets 1 so we put the real frequency from the file
+            if (last == NULL) {
+                t->postings = p;//if its the first posting it becomes the head
+            } else {
+                last->next = p;//this puts the new box after the last one
+            }
+            last = p;//now p is the last box
+            index->posting_count++;
+        }
+    }
+    fclose(f);
+    return index;
+}
 

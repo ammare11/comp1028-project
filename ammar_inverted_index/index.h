@@ -37,7 +37,12 @@ Posting *get_postings(const Index *index, const char *word);
 // prints the totla number of terms and posiing 
 void print_index_statistics(const Index *index);
 
-// ffrees at the end to prevent memory leak 
+// frees at the end to prevent memory leak 
 void free_index(Index *index);
 
+//saved the index into a text file
+int save_index(const Index *index, const char *filename);
+
+//loads the index from the file into the memory 
+Index *load_index(const char *filename);
 #endif
