@@ -38,7 +38,9 @@ void display_menu(){
     printf("4. Search\n");
     printf("5. View Document\n");
     printf("6. Save Results/Report\n");
-    printf("7. Exit\n");
+    printf("7. Save Index\n");
+    printf("8. Load Saved Index\n");
+    printf("9. Exit\n");
     printf("------------------------------------------\n");
 }
 
@@ -695,6 +697,168 @@ void save_report(const char *out_path) {
     printf("Added to %s\n", out_path);
 }
 
+// ---------- Saving and loading the index (persistent index) ----------
+#define INDEX_FILE "data/index.txt"
+#define DOCS_FILE "data/docs.txt"
+
+// saves the document data that the index needs: how many documents,
+// and the length and path of each one (ids are the line order, starting from 1)
+// file looks like:   DOCS 3
+//                    12 data/doc1.txt
+// the length goes first so paths with spaces still work
+bool save_documents(const char *path) {
+    FILE *f = fopen(path, "w");
+    if (f == NULL) {
+        return false;
+    }
+    fprintf(f, "DOCS %d\n", total_docs);
+    for (int d = 1; d <= total_docs; d++) {
+        fprintf(f, "%d %s\n", doc_lengths[d], doc_paths[d]);
+    }
+    fclose(f);
+    return true;
+}
+
+// reads docs.txt back, and reads each document's text again from its path
+// (the text is needed for viewing, the preview and the linear scan)
+// returns false if anything is wrong, then no documents are loaded
+bool load_documents(const char *path) {
+    FILE *f = fopen(path, "r");
+    if (f == NULL) {
+        printf("Cannot open %s\n", path);
+        return false;
+    }
+    free_documents();
+
+    int count;
+    if (fscanf(f, "DOCS %d", &count) != 1 || count < 1) {
+        printf("%s is not a document file\n", path);
+        fclose(f);
+        return false;
+    }
+    fgetc(f);   // skip the '\n' after the count
+
+    char line[MAX_PATH + 16];   // a bit more than MAX_PATH because the length is in front
+    while (total_docs < count && fgets(line, sizeof(line), f) != NULL) {
+        line[strcspn(line, "\r\n")] = '\0';
+        int length;
+        int used;   // %n tells us how many characters sscanf read, so we know where the path starts
+        if (sscanf(line, "%d %n", &length, &used) != 1 || line[used] == '\0') {
+            printf("Bad line in %s: %s\n", path, line);
+            break;
+        }
+        const char *doc_path = &line[used];
+
+        if (total_docs == doc_capacity && !grow_document_arrays()) {
+            printf("Not enough memory for the documents\n");
+            break;
+        }
+        // the ids in the index depend on the order, so a missing file means the ids would be wrong
+        char *text = read_file(doc_path);
+        char *copy = malloc(strlen(doc_path) + 1);
+        if (text == NULL || copy == NULL) {
+            printf("Cannot open %s (it was in the saved index)\n", doc_path);
+            free(text);
+            free(copy);
+            break;
+        }
+        strcpy(copy, doc_path);
+
+        total_docs++;
+        doc_texts[total_docs] = text;
+        doc_paths[total_docs] = copy;
+        doc_lengths[total_docs] = length;
+    }
+    fclose(f);
+
+    if (total_docs != count) {
+        printf("Only %d of %d documents could be loaded.\n", total_docs, count);
+        free_documents();
+        return false;
+    }
+    return true;
+}
+
+// option 7
+void save_all(void) {
+    if (!save_index(my_index, INDEX_FILE)) {
+        printf("Cannot write %s. Run the program from the project root.\n", INDEX_FILE);
+        return;
+    }
+    if (!save_documents(DOCS_FILE)) {
+        printf("Cannot write %s. Run the program from the project root.\n", DOCS_FILE);
+        return;
+    }
+    printf("Index saved to %s (%d terms, %d postings)\n", INDEX_FILE,
+           my_index->term_count, my_index->posting_count);
+    printf("Documents saved to %s (%d documents)\n", DOCS_FILE, total_docs);
+}
+
+// checks that every document id in the index is one of the loaded documents
+// (in case index.txt and docs.txt come from different saves)
+bool index_matches_documents(const Index *index) {
+    for (const Term *t = index->terms; t != NULL; t = t->next) {
+        for (const Posting *p = t->postings; p != NULL; p = p->next) {
+            if (p->document_id < 1 || p->document_id > total_docs) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+// option 8
+bool load_all(void) {
+    // remove the old index and documents first
+    if (my_index != NULL) {
+        free_index(my_index);
+        my_index = NULL;
+    }
+    free_documents();
+
+    clock_t start = clock();
+    my_index = load_index(INDEX_FILE);
+    double index_seconds = elapsed_seconds(start);
+    if (my_index == NULL) {
+        printf("Error: cannot load the index from %s. Save an index first (option 7).\n", INDEX_FILE);
+        return false;
+    }
+
+    clock_t docs_start = clock();
+    bool docs_ok = load_documents(DOCS_FILE);
+    double docs_seconds = elapsed_seconds(docs_start);
+    if (!docs_ok || !index_matches_documents(my_index)) {
+        if (docs_ok) {
+            printf("Error: %s and %s do not match. Please save again (option 7).\n", INDEX_FILE, DOCS_FILE);
+        }
+        free_index(my_index);
+        my_index = NULL;
+        free_documents();
+        return false;
+    }
+
+    // avg_length is not saved, so work it out again from the lengths
+    long sum = 0;
+    for (int d = 1; d <= total_docs; d++) {
+        sum += doc_lengths[d];
+    }
+    avg_length = (double)sum / total_docs;
+
+    printf("Loaded %d documents, %d terms, %d postings\n",
+           total_docs, my_index->term_count, my_index->posting_count);
+    printf("Index loaded in %.4f seconds (document texts read in %.4f seconds)\n",
+           index_seconds, docs_seconds);
+    // compare with building, only if the index was built in this run of the program
+    if (last_build_seconds > 0.0) {
+        printf("Building the index took %.4f seconds", last_build_seconds);
+        if (index_seconds > 0.0) {
+            printf(", so loading is %.1fx faster", last_build_seconds / index_seconds);
+        }
+        printf("\n");
+    }
+    return true;
+}
+
 int main(void){
     int user_choice;
     bool loop = true;
@@ -807,12 +971,30 @@ int main(void){
                 break;
 
             case 7:
+                if (!index_built){
+                    printf("\nSaving index failed. Please build the index first (option 2).\n");
+                } else {
+                    printf("\n------------ Saving Index ------------\n");
+                    save_all();
+                }
+                break;
+
+            case 8:
+                printf("\n------------ Loading Saved Index ------------\n");
+                index_built = load_all();
+                doc_loaded = index_built;   // load_all removes the old documents too
+                searched = false;
+                last_search_seconds = -1.0;
+                last_linear_seconds = -1.0;
+                break;
+
+            case 9:
                 printf("\n------------ Exiting the program ------------\n");
                 loop = false;
                 break;
 
             default:
-                printf("\nInvalid choice. Choice must be an integer between 1 and 7.\n");
+                printf("\nInvalid choice. Choice must be an integer between 1 and 9.\n");
                 break;
         }
 
