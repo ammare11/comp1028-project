@@ -10,13 +10,16 @@
 #include "../COMP1028-Search-Ranking/bm25/bm25.h"
 #include "benchmark.h"
 
-#define MAX_DOCS 1000
 #define MAX_PATH 256
+#define START_CAPACITY 64   // first size of the document arrays, they grow when full
 
 // doc ids start from 1, so we don't use index 0 of these arrays
-char *doc_paths[MAX_DOCS + 1];
-char *doc_texts[MAX_DOCS + 1];
-int doc_lengths[MAX_DOCS + 1];
+// the arrays are made with malloc/realloc so there is no limit on the number of documents
+// (Cranfield has 1,400 and 20 Newsgroups about 18,800)
+char **doc_paths = NULL;
+char **doc_texts = NULL;
+int *doc_lengths = NULL;
+int doc_capacity = 0;   // how many documents fit in the arrays right now
 int total_docs = 0;
 double avg_length = 0.0;
 Index *my_index = NULL;
@@ -88,6 +91,33 @@ void free_documents(void) {
     total_docs = 0;
 }
 
+// makes the arrays twice as big when they are full
+// returns false if there is not enough memory (the old arrays are still fine then)
+bool grow_document_arrays(void) {
+    int new_capacity = doc_capacity == 0 ? START_CAPACITY : doc_capacity * 2;
+    // +1 because doc ids start from 1
+    char **new_paths = realloc(doc_paths, (new_capacity + 1) * sizeof(char *));
+    if (new_paths == NULL) {
+        return false;
+    }
+    doc_paths = new_paths;   // realloc may move the array, so save the new address straight away
+
+    char **new_texts = realloc(doc_texts, (new_capacity + 1) * sizeof(char *));
+    if (new_texts == NULL) {
+        return false;
+    }
+    doc_texts = new_texts;
+
+    int *new_lengths = realloc(doc_lengths, (new_capacity + 1) * sizeof(int));
+    if (new_lengths == NULL) {
+        return false;
+    }
+    doc_lengths = new_lengths;
+
+    doc_capacity = new_capacity;
+    return true;
+}
+
 bool load_collection(const char *list_path) {
     FILE *list = fopen(list_path, "r");
     if (list == NULL) {
@@ -102,20 +132,37 @@ bool load_collection(const char *list_path) {
     free_documents();
 
     char line[MAX_PATH];
-    while (total_docs < MAX_DOCS && fgets(line, MAX_PATH, list) != NULL) {
+    int skipped = 0;
+    while (fgets(line, MAX_PATH, list) != NULL) {
+        // no '\n' means the path was longer than MAX_PATH, so skip the rest of that line
+        if (strchr(line, '\n') == NULL && !feof(list)) {
+            int c;
+            while ((c = fgetc(list)) != '\n' && c != EOF);
+            printf("Path too long (more than %d characters), skipped\n", MAX_PATH - 1);
+            skipped++;
+            continue;
+        }
         line[strcspn(line, "\r\n")] = '\0';
         if (line[0] == '\0') {
             continue;   // skip empty lines
         }
 
+        if (total_docs == doc_capacity && !grow_document_arrays()) {
+            printf("Not enough memory for more documents, stopped at %s\n", line);
+            skipped++;
+            break;
+        }
+
         char *text = read_file(line);
         if (text == NULL) {
             printf("Cannot open %s, skipped\n", line);
+            skipped++;
             continue;
         }
         char *path = malloc(strlen(line) + 1);
         if (path == NULL) {
             free(text);
+            skipped++;
             continue;
         }
         strcpy(path, line);
@@ -123,10 +170,14 @@ bool load_collection(const char *list_path) {
         total_docs++;
         doc_texts[total_docs] = text;
         doc_paths[total_docs] = path;
+        doc_lengths[total_docs] = 0;   // filled in when the index is built
     }
     fclose(list);
 
     printf("Loaded %d documents\n", total_docs);
+    if (skipped > 0) {
+        printf("WARNING: %d document(s) were skipped, so the collection is not complete.\n", skipped);
+    }
     return true;
 }
 
@@ -575,11 +626,11 @@ bool search_documents(void) {
     return true;
 }
 
-void save_report(void) {
+void save_report(const char *out_path) {
     // "a" adds to the end of the file instead of writing over it, so old searches stay
-    FILE *f = fopen("reports/results.txt", "a");
+    FILE *f = fopen(out_path, "a");
     if (f == NULL) {
-        printf("Cannot write reports/results.txt. Run the program from the project root.\n");
+        printf("Cannot write %s. Check the folder exists (run the program from the project root).\n", out_path);
         return;
     }
 
@@ -603,7 +654,7 @@ void save_report(void) {
     fprintf(f, "Linear scan time:  %.2f us per search\n", last_linear_seconds * 1e6);
     fprintf(f, "\n");
     fclose(f);
-    printf("Added to reports/results.txt\n");
+    printf("Added to %s\n", out_path);
 }
 
 int main(void){
@@ -613,6 +664,7 @@ int main(void){
     bool index_built = false;
     bool searched = false;
     char list_path[MAX_PATH];
+    char out_path[MAX_PATH];
 
     do {
         display_menu();
@@ -705,7 +757,14 @@ int main(void){
                     printf("\nSaving results failed. Please do the search query first (option 4).\n");
                 } else {
                     printf("\n------------ Saving Results ------------\n");
-                    save_report();
+                    if (!read_line("Output file (Enter for reports/results.txt): ", out_path, MAX_PATH)) {
+                        loop = false;
+                        break;
+                    }
+                    if (out_path[0] == '\0') {
+                        strcpy(out_path, "reports/results.txt");
+                    }
+                    save_report(out_path);
                 }
                 break;
 
@@ -726,6 +785,9 @@ int main(void){
         free_index(my_index);
     }
     free_documents();
+    free(doc_paths);
+    free(doc_texts);
+    free(doc_lengths);
 
     return 0;
 
