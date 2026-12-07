@@ -175,9 +175,10 @@ static int convert_queries(
                 fputc('\n', out);
             }
 
-            fprintf(out, "%d\t", id);
-
             queries++;
+            
+            fprintf(out, "%d\t", id);
+            
             have_query = 1;
             section = 0;
 
