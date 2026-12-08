@@ -1,8 +1,82 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <ctype.h>
 #include "ranking.h"
 #include "../bm25/bm25.h"
+
+QueryMode parse_query_mode(const char *query, char *clean_query, size_t size)
+{
+    if (clean_query == NULL || size == 0)
+    {
+        return QUERY_INVALID;
+    }
+
+    clean_query[0] = '\0';
+    if (query == NULL)
+    {
+        return QUERY_INVALID;
+    }
+
+    int has_and = 0;
+    int has_or = 0;
+    size_t clean_length = 0;
+    const char *current = query;
+
+    while (*current != '\0')
+    {
+        while (*current != '\0' && isspace((unsigned char)*current))
+        {
+            current++;
+        }
+
+        if (*current == '\0')
+        {
+            break;
+        }
+
+        const char *word = current;
+        while (*current != '\0' && !isspace((unsigned char)*current))
+        {
+            current++;
+        }
+
+        size_t word_length = (size_t)(current - word);
+        if (word_length == 3 && memcmp(word, "AND", 3) == 0)
+        {
+            has_and = 1;
+            continue;
+        }
+        if (word_length == 2 && memcmp(word, "OR", 2) == 0)
+        {
+            has_or = 1;
+            continue;
+        }
+
+        size_t separator_length = clean_length > 0 ? 1 : 0;
+        if (word_length + separator_length >= size - clean_length)
+        {
+            clean_query[0] = '\0';
+            return QUERY_INVALID;
+        }
+
+        if (separator_length > 0)
+        {
+            clean_query[clean_length++] = ' ';
+        }
+        memcpy(clean_query + clean_length, word, word_length);
+        clean_length += word_length;
+        clean_query[clean_length] = '\0';
+    }
+
+    if (has_and && has_or)
+    {
+        clean_query[0] = '\0';
+        return QUERY_INVALID;
+    }
+
+    return has_and ? QUERY_AND : QUERY_OR;
+}
 
 size_t remove_duplicate_words(const char *words[],
                               size_t word_count,
