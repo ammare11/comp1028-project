@@ -577,3 +577,32 @@ fail:
     free_tokens(tokens, count);
     return 0;
 }
+
+
+ //Check if a word is a common English stop word
+int is_stop_word(const char *word) {
+
+    if (word == NULL || word[0] == '\0') {
+        return 0;
+    }
+
+    static const char *stop_words[] = {
+        "a", "an", "and", "are", "as", "at",
+        "be", "but", "by", "for", "from",
+        "has", "have", "he", "her", "his",
+        "in", "is", "it", "its", "of", "on",
+        "or", "she", "that", "the", "their",
+        "they", "this", "to", "was", "were",
+        "will", "with"
+    };
+
+    size_t count = sizeof(stop_words) / sizeof(stop_words[0]);
+
+    for (size_t i = 0; i < count; i++) {
+        if (strcmp(word, stop_words[i]) == 0) {
+            return 1;
+        }
+    }
+
+    return 0;
+}

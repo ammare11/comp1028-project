@@ -28,4 +28,6 @@ int tokenize_multilingual_hybrid(
     size_t *out_count
 );
 
+int is_stop_word(const char *word);
+
 #endif
