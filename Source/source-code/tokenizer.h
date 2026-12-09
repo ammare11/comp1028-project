@@ -18,4 +18,14 @@ int tokenize_multilingual(
 
 void free_tokens(char **tokens, size_t count);
 
+int load_chinese_dictionary(const char *filename);
+
+void unload_chinese_dictionary(void);
+
+int tokenize_multilingual_hybrid(
+    const char *text,
+    char ***out_tokens,
+    size_t *out_count
+);
+
 #endif

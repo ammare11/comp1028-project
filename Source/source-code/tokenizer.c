@@ -1,3 +1,4 @@
+#include <stdio.h>
 #include <ctype.h>
 #include <stddef.h>
 #include <string.h>
@@ -364,4 +365,215 @@ int tokenize_multilingual(
     *out_tokens = tokens;
     *out_count = count;
     return 1;
+}
+
+//chinese dictionary support and chinese bigram
+
+static char **external_chinese_words = NULL;
+static size_t external_chinese_count = 0;
+static size_t external_chinese_max_bytes = 0;
+
+static int compare_chinese_words(const void *a, const void *b) {
+    return strcmp(*(const char *const *)a, *(const char *const *)b);
+}
+
+//Release the external dictionary when the program exits
+void unload_chinese_dictionary(void) {
+    for (size_t i = 0; i < external_chinese_count; i++) {
+        free(external_chinese_words[i]);
+    }
+    free(external_chinese_words);
+    external_chinese_words = NULL;
+    external_chinese_count = 0;
+    external_chinese_max_bytes = 0;
+}
+
+//Load a UTF-8 dictionary: one word per line, or Jieba's "word frequency tag" format
+int load_chinese_dictionary(const char *filename) {
+    if (filename == NULL) return 0;
+
+    FILE *file = fopen(filename, "r");
+    if (file == NULL) return 0;
+
+    char **new_words = NULL;
+    size_t count = 0, capacity = 0, max_bytes = 0;
+    char line[1024];
+    int ok = 1;
+
+    while (fgets(line, sizeof(line), file) != NULL) {
+        size_t length = strlen(line);
+
+        if (length > 0 && line[length - 1] != '\n' && !feof(file)) {
+            int ch;
+            while ((ch = fgetc(file)) != '\n' && ch != EOF) { }
+            continue;
+        }
+
+        char *word = line;
+        if (count == 0 && (unsigned char)word[0] == 0xEF &&
+            (unsigned char)word[1] == 0xBB &&
+            (unsigned char)word[2] == 0xBF) {
+            word += 3;
+        }
+
+        while (*word == ' ' || *word == '\t') word++;
+        if (*word == '\0' || *word == '\n' || *word == '#') continue;
+
+        char *end = word;
+        while (*end != '\0' && !isspace((unsigned char)*end)) end++;
+        *end = '\0';
+
+        //Only Chinese words are needed for Chinese FMM matching
+        int chinese_only = (*word != '\0');
+        for (const char *p = word; *p != '\0'; ) {
+            if (!is_chinese_character(p)) {
+                chinese_only = 0;
+                break;
+            }
+            p += utf8_width(p);
+        }
+        if (!chinese_only) continue;
+
+        if (count == capacity) {
+            if (capacity > SIZE_MAX / 2) { ok = 0; break; }
+            size_t next = capacity == 0 ? 256 : capacity * 2;
+            if (next > SIZE_MAX / sizeof(*new_words)) { ok = 0; break; }
+            char **grown = realloc(new_words, next * sizeof(*new_words));
+            if (grown == NULL) { ok = 0; break; }
+            new_words = grown;
+            capacity = next;
+        }
+
+        length = strlen(word);
+        new_words[count] = malloc(length + 1);
+        if (new_words[count] == NULL) { ok = 0; break; }
+        memcpy(new_words[count], word, length + 1);
+        count++;
+        if (length > max_bytes) max_bytes = length;
+    }
+
+    if (ferror(file)) ok = 0;
+    fclose(file);
+
+    if (!ok || count == 0) {
+        for (size_t i = 0; i < count; i++) free(new_words[i]);
+        free(new_words);
+        return 0;
+    }
+
+    qsort(new_words, count, sizeof(*new_words), compare_chinese_words);
+
+    //Remove duplicate dictionary entries
+    size_t unique = 0;
+    for (size_t i = 0; i < count; i++) {
+        if (unique > 0 && strcmp(new_words[unique - 1], new_words[i]) == 0) {
+            free(new_words[i]);
+        } else {
+            new_words[unique++] = new_words[i];
+        }
+    }
+
+    unload_chinese_dictionary();
+    external_chinese_words = new_words;
+    external_chinese_count = unique;
+    external_chinese_max_bytes = max_bytes;
+    return 1;
+}
+
+//Binary-search the loaded dictionary for a Chinese substring
+static int external_chinese_contains(const char *start, size_t bytes) {
+    size_t low = 0, high = external_chinese_count;
+
+    while (low < high) {
+        size_t mid = low + (high - low) / 2;
+        const char *word = external_chinese_words[mid];
+        int order = strncmp(start, word, bytes);
+
+        if (order == 0 && word[bytes] != '\0') order = -1;
+        if (order == 0) return 1;
+        if (order < 0) high = mid;
+        else low = mid + 1;
+    }
+    return 0;
+}
+
+//Find the longest dictionary word, with a UTF-8 character fallback
+static size_t external_chinese_match_width(const char *start) {
+    if (external_chinese_count == 0) return chinese_match_width(start);
+
+    size_t length = 0, longest = 0;
+    while (length < external_chinese_max_bytes &&
+           is_chinese_character(start + length)) {
+        length += utf8_width(start + length);
+        if (external_chinese_contains(start, length)) longest = length;
+    }
+
+    return longest == 0 ? utf8_width(start) : longest;
+}
+
+//Tokenize English normally; use external FMM words plus Chinese bigrams
+int tokenize_multilingual_hybrid(const char *text,
+                                 char ***out_tokens,
+                                 size_t *out_count) {
+    if (out_tokens == NULL || out_count == NULL) return 0;
+    *out_tokens = NULL;
+    *out_count = 0;
+    if (text == NULL) return 0;
+
+    size_t bytes = strlen(text);
+    if (bytes == SIZE_MAX) return 0;
+    char *copy = malloc(bytes + 1);
+    if (copy == NULL) return 0;
+    memcpy(copy, text, bytes + 1);
+    normalize_text(copy);
+
+    char **tokens = NULL;
+    size_t count = 0, capacity = 0;
+    const char *p = copy;
+
+    while (*p != '\0') {
+        if (*p == ' ') { p++; continue; }
+
+        if (is_chinese_character(p)) {
+            const char *end = p;
+            while (is_chinese_character(end)) end += utf8_width(end);
+
+            //Emit meaningful FMM word tokens first
+            for (const char *cursor = p; cursor < end; ) {
+                size_t length = external_chinese_match_width(cursor);
+                if (!append_token(&tokens, &count, &capacity, cursor, length))
+                    goto fail;
+                cursor += length;
+            }
+
+            //Emit overlapping pairs, including terms missing from the dictionary
+            for (const char *cursor = p; (size_t)(end - cursor) >= 6;
+                 cursor += 3) {
+                char bigram[10];
+                memcpy(bigram, "bg:", 3);
+                memcpy(bigram + 3, cursor, 6);
+                bigram[9] = '\0';
+                if (!append_token(&tokens, &count, &capacity, bigram, 9))
+                    goto fail;
+            }
+            p = end;
+        } else {
+            const char *start = p;
+            do {
+                p += utf8_width(p);
+            } while (*p != '\0' && *p != ' ' && !is_chinese_character(p));
+            if (!append_token(&tokens, &count, &capacity,
+                              start, (size_t)(p - start))) goto fail;
+        }
+    }
+
+    free(copy);
+    *out_tokens = tokens;
+    *out_count = count;
+    return 1;
+
+fail:
+    free(copy);
+    free_tokens(tokens, count);
+    return 0;
 }
