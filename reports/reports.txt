@@ -1,0 +1,30 @@
+BM25 ranking
+
+For each query term, term frequency (tf) counts its occurrences in a
+document. Inverse document frequency (idf) gives rarer terms more weight:
+
+  idf = log(1 + (N - df + 0.5) / (df + 0.5))
+
+Here N is the number of documents and df is the number containing the term.
+BM25 also normalizes for document length using:
+
+  length_norm = 1 - b + b * (document_length / average_document_length)
+
+The term score is:
+
+  idf * tf * (k1 + 1) / (tf + k1 * length_norm)
+
+This implementation uses k1 = 1.2 and b = 0.75. k1 makes the benefit of
+repeated occurrences saturate instead of growing without limit; b controls
+how strongly longer documents are normalized. Unlike a simple frequency
+sum, BM25 accounts for both term rarity and document length, so common
+terms and long documents do not dominate just because they contain more
+words.
+
+Boolean filtering
+
+Queries are tokenized and duplicate terms are removed before scoring. AND
+keeps documents containing every unique query term; OR keeps documents
+containing at least one. The filter removes non-matching documents while
+preserving the BM25 scores of matches, then the remaining results are ranked
+by score. A query may use AND or OR, but not both at once.

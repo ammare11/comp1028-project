@@ -14,3 +14,9 @@ Thumbs.db
 
 .vscode/*
 
+/tokenizer_test
+
+/Source/test-runs/output/
+# saved index (made by option 7)
+/data/index.txt
+/data/docs.txt
