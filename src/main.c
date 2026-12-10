@@ -220,6 +220,9 @@ bool build_index(void) {
 
         size_t got = tokenize(copy, tokens, n + 1);
         for (size_t i = 0; i < got; i++) {
+            if (is_stop_word(tokens[i])) {
+                continue;   // skip common words like "the", "and", "is"
+            }
             add_occurrence(my_index, tokens[i], d);
         }
 
@@ -570,6 +573,9 @@ bool search_documents(void) {
 
     size_t parsed_word_count = 0;
     for (size_t i = 0; i < token_count; i++) {
+        if (is_stop_word(tokens[i])) {
+            continue;   // stop words are not in the index, so don't search for them
+        }
         parsed_words[parsed_word_count++] = tokens[i];
     }
 
