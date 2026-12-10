@@ -54,5 +54,16 @@ Testing
 - Hybrid dictionary and bigram tests passed.
 - Stop-word tests and English regression tests must be confirmed before final submission.
 - Full integration with main.c is still pending.
+
+Chinese Dictionary Source
+- Dictionary file: Source/data/chinese_words.txt
+- Source: Jieba Chinese Word Segmentation
+- Repository: https://github.com/fxsjy/jieba
+- Original dictionary: https://github.com/fxsjy/jieba/blob/master/jieba/dict.txt
+- License: MIT License
+- Copyright: 2013 Sun Junyi
+- The dictionary is used for Chinese FMM word matching.
+- The project implements its own FMM and bigram tokenizer in C and does not use Jieba's segmentation algorithm.
+
 Tools Used
 - C11, GCC, VS Code, Git, GitHub and WSL Ubuntu
