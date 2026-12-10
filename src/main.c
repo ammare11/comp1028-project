@@ -628,6 +628,8 @@ bool search_documents(void) {
 
     if (shown == 0) {
         printf("No results\n");
+    } else {
+        printf("Matching documents: %d (showing top %d)\n", matches, shown);
     }
     for (int i = 0; i < shown; i++) {
         int id = last_results[i].document_id;
