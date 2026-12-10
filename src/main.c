@@ -547,6 +547,7 @@ double time_search(bool linear, const char *words[], size_t word_count,
 bool search_documents(void) {
     char query[MAX_QUERY];
     char original[MAX_QUERY];
+    char clean_query[MAX_QUERY];
     char *tokens[MAX_QUERY_WORDS];
     const char *parsed_words[MAX_QUERY_WORDS];
     const char *words[MAX_QUERY_WORDS];
@@ -555,33 +556,21 @@ bool search_documents(void) {
         return false;
     }
     strcpy(original, query);   // keep the query as typed because tokenize changes it
+    QueryMode mode = parse_query_mode(query, clean_query, sizeof(clean_query));
+    if (mode == QUERY_INVALID) {
+        printf("Mixed AND/OR queries are not supported.\n");
+        return false;
+    }
 
-    size_t token_count = tokenize(query, tokens, MAX_QUERY_WORDS);
+    size_t token_count = tokenize(clean_query, tokens, MAX_QUERY_WORDS);
     if (token_count == 0) {
         printf("Please enter at least one word.\n");
         return false;
     }
 
-    QueryMode mode = QUERY_OR;
-    bool has_and = false;
-    bool has_or = false;
     size_t parsed_word_count = 0;
     for (size_t i = 0; i < token_count; i++) {
-        if (strcmp(tokens[i], "and") == 0) {
-            has_and = true;
-        } else if (strcmp(tokens[i], "or") == 0) {
-            has_or = true;
-        } else {
-            parsed_words[parsed_word_count++] = tokens[i];
-        }
-    }
-
-    if (has_and && has_or) {
-        printf("Mixed AND/OR queries are not supported.\n");
-        return false;
-    }
-    if (has_and) {
-        mode = QUERY_AND;
+        parsed_words[parsed_word_count++] = tokens[i];
     }
 
     size_t word_count = remove_duplicate_words(

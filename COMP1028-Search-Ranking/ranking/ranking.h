@@ -13,8 +13,12 @@ typedef struct
 typedef enum
 {
     QUERY_OR,
-    QUERY_AND
+    QUERY_AND,
+    QUERY_INVALID
 } QueryMode;
+
+// Removes uppercase AND/OR operators from a raw query and returns its mode.
+QueryMode parse_query_mode(const char *query, char *clean_query, size_t size);
 
 // Copies query words into unique_words, preserving their first-seen order.
 size_t remove_duplicate_words(const char *words[],

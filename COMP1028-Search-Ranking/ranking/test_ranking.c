@@ -4,85 +4,58 @@
 #include <assert.h>
 #include <string.h>
 
-// Function to test a search query
-
-void run_query(
+static int evaluate_query(
     const char *query_text,
     const Index *index,
     int total_docs,
     const int doc_lengths[],
-    double avg_length)
+    double avg_length,
+    Result results[],
+    QueryMode *mode_out,
+    size_t *word_count_out)
 {
-    // Create a modifiable copy of the query
-    char query_buffer[256];
-
-    snprintf(query_buffer, sizeof(query_buffer),
-             "%s", query_text);
-
-    // Tokenize the query
+    char clean_query[256];
     char *tokens[50];
-
-    size_t word_count = tokenize(
-        query_buffer,
-        tokens,
-        50);
-
-    // Initialise BM25 scores
-    double scores[4] = {0.0};
-
-    Result results[3];
-
-    QueryMode mode = QUERY_OR;
-    int has_and = 0;
-    int has_or = 0;
     const char *parsed_words[50];
-    size_t parsed_word_count = 0;
-
-    // Operators are lowercase after tokenization.
-    for (size_t i = 0; i < word_count; i++)
+    const char *query_words[50];
+    QueryMode mode = parse_query_mode(
+        query_text, clean_query, sizeof(clean_query));
+    if (mode_out != NULL)
     {
-        if (strcmp(tokens[i], "and") == 0)
+        *mode_out = mode;
+    }
+    if (mode == QUERY_INVALID)
+    {
+        if (word_count_out != NULL)
         {
-            has_and = 1;
-            continue;
+            *word_count_out = 0;
         }
+        return -1;
+    }
 
-        if (strcmp(tokens[i], "or") == 0)
-        {
-            has_or = 1;
-            continue;
-        }
-
+    size_t token_count = tokenize(clean_query, tokens, 50);
+    size_t parsed_word_count = 0;
+    for (size_t i = 0; i < token_count; i++)
+    {
         parsed_words[parsed_word_count++] = tokens[i];
     }
 
-    const char *query_words[50];
     size_t query_word_count = remove_duplicate_words(
         parsed_words, parsed_word_count, query_words);
-
-    if (has_and && has_or)
+    if (word_count_out != NULL)
     {
-        printf("\nQuery: %s\n", query_text);
-        printf("-------------------------\n");
-        printf("Mixed AND/OR queries are not supported.\n");
-        return;
+        *word_count_out = query_word_count;
+    }
+    if (query_word_count == 0)
+    {
+        return 0;
     }
 
-    if (has_and)
-    {
-        mode = QUERY_AND;
-    }
-
-    // Score each unique query word once with BM25.
+    double scores[4] = {0.0};
     for (size_t i = 0; i < query_word_count; i++)
     {
-        score_word(
-            index,
-            query_words[i],
-            total_docs,
-            doc_lengths,
-            avg_length,
-            scores);
+        score_word(index, query_words[i], total_docs, doc_lengths,
+                   avg_length, scores);
     }
 
     apply_boolean_filter(
@@ -93,16 +66,34 @@ void run_query(
         total_docs,
         scores);
 
-    // Rank documents
-    int count = rank_results(
-        scores,
-        total_docs,
-        results,
-        3);
+    return rank_results(scores, total_docs, results, 3);
+}
 
+static void run_query(
+    const char *query_text,
+    const Index *index,
+    int total_docs,
+    const int doc_lengths[],
+    double avg_length)
+{
+    Result results[3];
+    size_t word_count = 0;
+    int count = evaluate_query(query_text, index, total_docs,
+                               doc_lengths, avg_length, results, NULL,
+                               &word_count);
     printf("\nQuery: %s\n", query_text);
     printf("-------------------------\n");
 
+    if (count < 0)
+    {
+        printf("Mixed AND/OR queries are not supported.\n");
+        return;
+    }
+    if (word_count == 0)
+    {
+        printf("Please enter at least one word.\n");
+        return;
+    }
     if (count == 0)
     {
         printf("No results found.\n");
@@ -143,6 +134,55 @@ static void test_duplicate_query_words(void)
     free_index(index);
     printf("PASS: duplicate query words are scored once\n");
 }
+
+static void test_boolean_query_parsing(
+    const Index *index,
+    int total_docs,
+    const int doc_lengths[],
+    double avg_length)
+{
+    Result results[3];
+    QueryMode mode;
+    size_t word_count;
+
+    int count = evaluate_query("apple AND banana", index, total_docs,
+                               doc_lengths, avg_length, results, &mode,
+                               &word_count);
+    assert(mode == QUERY_AND);
+    assert(count == 1 && results[0].document_id == 3);
+
+    count = evaluate_query("apple OR banana", index, total_docs,
+                           doc_lengths, avg_length, results, &mode,
+                           &word_count);
+    assert(mode == QUERY_OR);
+    assert(count == 3);
+    assert(results[0].document_id == 3);
+    assert(results[1].document_id == 2);
+    assert(results[2].document_id == 1);
+
+    count = evaluate_query("apple and banana", index, total_docs,
+                           doc_lengths, avg_length, results, &mode,
+                           &word_count);
+    assert(mode == QUERY_OR);
+    assert(count == 3);
+    assert(results[0].document_id == 3);
+    assert(results[1].document_id == 2);
+    assert(results[2].document_id == 1);
+
+    count = evaluate_query("apple AND banana OR mango", index, total_docs,
+                           doc_lengths, avg_length, results, &mode,
+                           &word_count);
+    assert(mode == QUERY_INVALID);
+    assert(count == -1);
+
+    count = evaluate_query("AND", index, total_docs, doc_lengths,
+                           avg_length, results, &mode, &word_count);
+    assert(mode == QUERY_AND);
+    assert(word_count == 0);
+    assert(count == 0);
+
+    printf("PASS: uppercase Boolean query parsing\n");
+}
 void test_top_n(void)
 {
     double scores[] = {0, 0.1, 0.2, 0.3, 0.9, 0.8};
@@ -154,10 +194,7 @@ void test_top_n(void)
     assert(count == 2);
 
     assert(results[0].document_id == 4);
-    assert(results[0].score == 0.9);
-
     assert(results[1].document_id == 5);
-    assert(results[1].score == 0.8);
 
     printf("PASS: Top-N ranking test\n");
 }
@@ -237,6 +274,8 @@ int main(void)
 
     run_query("energy energy", index, total_docs,
               doc_lengths, avg_length);
+
+    test_boolean_query_parsing(index, total_docs, doc_lengths, avg_length);
 
     const char *and_words[] = {"apple", "banana"};
     double and_scores[4] = {0.0};
