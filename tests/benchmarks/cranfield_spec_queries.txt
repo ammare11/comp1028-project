@@ -1,0 +1,8 @@
+# label<TAB>query  (spec test queries, Cranfield)
+single term	wing
+common term	the
+rare term	acrothermoelasticity
+multiple terms	boundary layer heat transfer
+no match	quantumbanana
+hyphenated	renewable-energy
+repeated term	energy energy

@@ -10,7 +10,7 @@
 #include "../COMP1028-Search-Ranking/bm25/bm25.h"
 #include "benchmark.h"
 
-#define MAX_PATH 256
+#define MAX_PATH_LEN 256
 #define START_CAPACITY 64   // first size of the document arrays, they grow when full
 
 // doc ids start from 1, so we don't use index 0 of these arrays
@@ -133,14 +133,14 @@ bool load_collection(const char *list_path) {
     }
     free_documents();
 
-    char line[MAX_PATH];
+    char line[MAX_PATH_LEN];
     int skipped = 0;
-    while (fgets(line, MAX_PATH, list) != NULL) {
-        // no '\n' means the path was longer than MAX_PATH, so skip the rest of that line
+    while (fgets(line, MAX_PATH_LEN, list) != NULL) {
+        // no '\n' means the path was longer than MAX_PATH_LEN, so skip the rest of that line
         if (strchr(line, '\n') == NULL && !feof(list)) {
             int c;
             while ((c = fgetc(list)) != '\n' && c != EOF);
-            printf("Path too long (more than %d characters), skipped\n", MAX_PATH - 1);
+            printf("Path too long (more than %d characters), skipped\n", MAX_PATH_LEN - 1);
             skipped++;
             continue;
         }
@@ -628,6 +628,8 @@ bool search_documents(void) {
 
     if (shown == 0) {
         printf("No results\n");
+    } else {
+        printf("Matching documents: %d (showing top %d)\n", matches, shown);
     }
     for (int i = 0; i < shown; i++) {
         int id = last_results[i].document_id;
@@ -733,7 +735,7 @@ bool load_documents(const char *path) {
     }
     fgetc(f);   // skip the '\n' after the count
 
-    char line[MAX_PATH + 16];   // a bit more than MAX_PATH because the length is in front
+    char line[MAX_PATH_LEN + 16];   // a bit more than MAX_PATH_LEN because the length is in front
     while (total_docs < count && fgets(line, sizeof(line), f) != NULL) {
         line[strcspn(line, "\r\n")] = '\0';
         int length;
@@ -860,8 +862,8 @@ int main(void){
     bool doc_loaded = false;
     bool index_built = false;
     bool searched = false;
-    char list_path[MAX_PATH];
-    char out_path[MAX_PATH];
+    char list_path[MAX_PATH_LEN];
+    char out_path[MAX_PATH_LEN];
 
     do {
         display_menu();
@@ -885,7 +887,7 @@ int main(void){
         switch (user_choice){
             case 1:
                 printf("\n------------ Loading Document Collection ------------\n");
-                if (!read_line("List file (Enter for data/collection.txt): ", list_path, MAX_PATH)) {
+                if (!read_line("List file (Enter for data/collection.txt): ", list_path, MAX_PATH_LEN)) {
                     loop = false;
                     break;
                 }
@@ -954,7 +956,7 @@ int main(void){
                     printf("\nSaving results failed. Please do the search query first (option 4).\n");
                 } else {
                     printf("\n------------ Saving Results ------------\n");
-                    if (!read_line("Output file (Enter for reports/results.txt): ", out_path, MAX_PATH)) {
+                    if (!read_line("Output file (Enter for reports/results.txt): ", out_path, MAX_PATH_LEN)) {
                         loop = false;
                         break;
                     }
