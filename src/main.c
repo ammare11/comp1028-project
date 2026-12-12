@@ -302,7 +302,8 @@ void show_top_words(int id) {
     // t is a pointer to a struct, so we use -> to get its fields (t->word is the same as (*t).word)
     Term *t = my_index->terms;
     while (t != NULL) {
-        if (strlen(t->word) >= MIN_WORD_LENGTH) {
+        // "bg:" words are Chinese pairs only used for searching, so don't show them
+        if (strlen(t->word) >= MIN_WORD_LENGTH && strncmp(t->word, "bg:", 3) != 0) {
             Posting *p = t->postings;
             while (p != NULL) {
                 if (p->document_id == id) {
