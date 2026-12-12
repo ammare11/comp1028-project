@@ -4,7 +4,7 @@ This folder holds the **inverted index**, the part of the project that remembers
 
 | File | What is inside |
 |---|---|
-| `index.h` | the structs and the 6 functions you can call. **This is the only file you need to `#include`** |
+| `index.h` | the structs and the 8 functions you can call. **This is the only file you need to `#include`** |
 | `index.c` | the code of those functions |
 | `test_index.c` | tests for every function (see [Testing](#testing)) |
 | `test/doc1.txt` … `doc3.txt` | small example documents used in the tests |
@@ -103,6 +103,8 @@ Two ordering rules to know:
 | `Term *find_term(const Index *index, const char *word)` | anyone (mostly used inside) | gives the whole term (word + postings), or `NULL` |
 | `void print_index_statistics(const Index *index)` | Member 4 (Karon) | prints unique terms, postings and total words |
 | `void free_index(Index *index)` | Member 4 (Karon, `main`) | frees **all** memory of the index. Call it once, at the end |
+| `int save_index(const Index *index, const char *filename)` | Member 4 (Karon, `main`) | writes the index to a text file. Returns 1 if it worked, 0 if not |
+| `Index *load_index(const char *filename)` | Member 4 (Karon, `main`) | reads the file back into a new index, or returns `NULL` if the file is missing or wrong |
 
 ### What `add_occurrence` does inside
 
@@ -262,6 +264,7 @@ gcc -Wall -g -fsanitize=address index.c test_index.c -o test_index
 | 3 | `dog` once in doc1 … doc5 | 1 term, 5 postings, in order doc1 … doc5 |
 | 4 | an empty index | 0 terms, 0 postings, no crash in `free_index` |
 | 5 | the same `char` buffer reused for 2 words | both words kept correctly (own copy works) |
+| 6 | save the index, then load it back | the same index, and a missing file → NULL |
 
 All tests pass with no AddressSanitizer errors.
 
@@ -276,7 +279,7 @@ All tests pass with no AddressSanitizer errors.
 | Words are **case-sensitive** | `strcmp` compares exactly | Member 1 (Jeremy) already lowercases words |
 | Term list is **not alphabetical** | new terms go at the start, which is simplest and fastest | sort before printing, or insert in order |
 | If `malloc` fails, `add_occurrence` **skips the word silently** | the function returns `void` | return an error code |
-| The index is **only in memory** | it's lost when the program ends | save/load the index to a file (persistent index, planned) |
+| A word longer than 1,023 letters **can't be loaded back** | `load_index` reads each word into a fixed array | save the length of each word first |
 
 ---
 
