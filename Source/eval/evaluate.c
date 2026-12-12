@@ -275,7 +275,7 @@ static int run_queries(
 
     fprintf(metrics_file,
         "query_id,precision_at_5,precision_at_10,"
-        "recall_at_10,reciprocal_rank\n");
+        "recall_at_10,reciprocal_rank,average_precision_at_10\n");
 
     char line[MAX_LINE];
     unsigned char seen[MAX_QUERIES + 1] = {0};
@@ -287,6 +287,7 @@ static int run_queries(
     double sum_p10 = 0.0;
     double sum_r10 = 0.0;
     double sum_rr = 0.0;
+    double sum_ap10 = 0.0;
 
     while (fgets(line, sizeof(line), queries) != NULL) {
 
@@ -388,6 +389,9 @@ static int run_queries(
         int hits10 = 0;
         double reciprocal_rank = 0.0;
 
+        // Sum of precision at each relevant rank in the top 10
+        double precision_sum = 0.0;
+
         for (int r = 0; r < ranked_count; r++) {
 
             int doc_id = ranked[r].document_id;
@@ -400,6 +404,10 @@ static int run_queries(
             if (r < TOP_K) {
 
                 hits10 += is_relevant;
+
+                if (is_relevant) {
+                    precision_sum += (double)hits10 / (r + 1);
+                }
 
                 fprintf(ranked_file,
                     "%d %d %d %.9f\n",
@@ -422,14 +430,24 @@ static int run_queries(
             ? 0.0
             : (double)hits10 / relevant_count[qid];
 
+        // AP@10: divide by the most relevant documents that fit in the top 10
+        int max_hits = relevant_count[qid] < TOP_K
+            ? relevant_count[qid]
+            : TOP_K;
+
+        double ap10 = max_hits == 0
+            ? 0.0
+            : precision_sum / max_hits;
+
         sum_p5 += p5;
         sum_p10 += p10;
         sum_r10 += r10;
         sum_rr += reciprocal_rank;
+        sum_ap10 += ap10;
 
         fprintf(metrics_file,
-            "%d,%.6f,%.6f,%.6f,%.6f\n",
-            qid, p5, p10, r10, reciprocal_rank
+            "%d,%.6f,%.6f,%.6f,%.6f,%.6f\n",
+            qid, p5, p10, r10, reciprocal_rank, ap10
         );
 
         processed++;
@@ -461,6 +479,9 @@ static int run_queries(
 
         printf("MRR (all ranks):   %.6f\n",
             sum_rr / processed);
+
+        printf("MAP@10:            %.6f\n",
+            sum_ap10 / processed);
 
         printf("\nRankings: %s\n", ranked_path);
         printf("Per-query metrics: %s\n", metrics_path);
