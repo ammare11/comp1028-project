@@ -12,6 +12,7 @@
 
 #define MAX_PATH_LEN 256
 #define START_CAPACITY 64   // first size of the document arrays, they grow when full
+#define CHINESE_DICTIONARY "Source/data/chinese_words.txt"   // word list used to split Chinese text
 
 // doc ids start from 1, so we don't use index 0 of these arrays
 // the arrays are made with malloc/realloc so there is no limit on the number of documents
@@ -200,34 +201,28 @@ bool build_index(void) {
 
     long sum = 0;
     for (int d = 1; d <= total_docs; d++) {
-        // count the words first, because tokenize changes the text it is given
-        size_t n = count_tokens(doc_texts[d]);
-        doc_lengths[d] = (int)n;
-        sum += (long)n;
-
-        // tokenize on a copy so the original text stays the same for option 5
-        char *copy = malloc(strlen(doc_texts[d]) + 1);
-        char **tokens = malloc((n + 1) * sizeof(char *));   // array of pointers, one for each word
-        if (copy == NULL || tokens == NULL) {
-            free(copy);
-            free(tokens);
+        // split the text into English and Chinese words
+        // it works on its own copy, so the original text stays the same for option 5
+        // the tokens are malloc'ed, so they are freed with free_tokens at the end
+        char **tokens = NULL;
+        size_t n = 0;
+        if (!tokenize_multilingual_hybrid(doc_texts[d], &tokens, &n)) {
             free_index(my_index);
             my_index = NULL;
             printf("Not enough memory to build the index.\n");
             return false;
         }
-        strcpy(copy, doc_texts[d]);
+        doc_lengths[d] = (int)n;
+        sum += (long)n;
 
-        size_t got = tokenize(copy, tokens, n + 1);
-        for (size_t i = 0; i < got; i++) {
+        for (size_t i = 0; i < n; i++) {
             if (is_stop_word(tokens[i])) {
                 continue;   // skip common words like "the", "and", "is"
             }
             add_occurrence(my_index, tokens[i], d);
         }
 
-        free(tokens);
-        free(copy);
+        free_tokens(tokens, n);
     }
 
     avg_length = (double)sum / total_docs;
@@ -477,11 +472,45 @@ int count_word_in_text(const char *text, const char *word) {
     return count;
 }
 
+// true if the word only has English letters and numbers
+bool is_plain_word(const char *word) {
+    for (const unsigned char *p = (const unsigned char *)word; *p != '\0'; p++) {
+        if (!isalnum(*p)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// Chinese words have no spaces around them, so count_word_in_text can't find them
+// for those words, split the text with the same tokenizer as the index and count the matches
+int count_word_in_tokens(const char *text, const char *word) {
+    char **tokens = NULL;
+    size_t n = 0;
+    if (!tokenize_multilingual_hybrid(text, &tokens, &n)) {
+        return 0;
+    }
+    int count = 0;
+    for (size_t i = 0; i < n; i++) {
+        if (strcmp(tokens[i], word) == 0) {
+            count++;
+        }
+    }
+    free_tokens(tokens, n);
+    return count;
+}
+
 // does the same thing as score_word but reads every document instead of using the index
 void linear_score_word(const char *word, int tf[], double scores[]) {
+    // English words use the fast check, Chinese words use the tokenizer
+    bool plain = is_plain_word(word);
     int df = 0;   // number of documents that have the word
     for (int d = 1; d <= total_docs; d++) {
-        tf[d] = count_word_in_text(doc_texts[d], word);
+        if (plain) {
+            tf[d] = count_word_in_text(doc_texts[d], word);
+        } else {
+            tf[d] = count_word_in_tokens(doc_texts[d], word);
+        }
         if (tf[d] > 0) {
             df++;
         }
@@ -551,28 +580,35 @@ bool search_documents(void) {
     char query[MAX_QUERY];
     char original[MAX_QUERY];
     char clean_query[MAX_QUERY];
-    char *tokens[MAX_QUERY_WORDS];
+    char **tokens = NULL;   // made by the tokenizer, freed with free_tokens
+    size_t token_count = 0;
     const char *parsed_words[MAX_QUERY_WORDS];
     const char *words[MAX_QUERY_WORDS];
 
     if (!read_line("Search: ", query, MAX_QUERY)) {
         return false;
     }
-    strcpy(original, query);   // keep the query as typed because tokenize changes it
+    strcpy(original, query);   // keep the query exactly as typed for the report
     QueryMode mode = parse_query_mode(query, clean_query, sizeof(clean_query));
     if (mode == QUERY_INVALID) {
         printf("Mixed AND/OR queries are not supported.\n");
         return false;
     }
 
-    size_t token_count = tokenize(clean_query, tokens, MAX_QUERY_WORDS);
+    // split the query the same way as the documents (English and Chinese)
+    if (!tokenize_multilingual_hybrid(clean_query, &tokens, &token_count)) {
+        printf("Not enough memory to search.\n");
+        return false;
+    }
     if (token_count == 0) {
+        free_tokens(tokens, token_count);
         printf("Please enter at least one word.\n");
         return false;
     }
 
     size_t parsed_word_count = 0;
-    for (size_t i = 0; i < token_count; i++) {
+    // stop at MAX_QUERY_WORDS so the arrays below can't overflow
+    for (size_t i = 0; i < token_count && parsed_word_count < MAX_QUERY_WORDS; i++) {
         if (is_stop_word(tokens[i])) {
             continue;   // stop words are not in the index, so don't search for them
         }
@@ -582,6 +618,7 @@ bool search_documents(void) {
     size_t word_count = remove_duplicate_words(
         parsed_words, parsed_word_count, words);
     if (word_count == 0) {
+        free_tokens(tokens, token_count);
         printf("Please enter at least one search term.\n");
         return false;
     }
@@ -596,6 +633,7 @@ bool search_documents(void) {
         free(tf);
         free(results);
         free(linear_results);
+        free_tokens(tokens, token_count);
         printf("Not enough memory to search.\n");
         return false;
     }
@@ -660,6 +698,7 @@ bool search_documents(void) {
     free(linear_results);
     free(tf);
     free(scores);
+    free_tokens(tokens, token_count);   // the words pointed into tokens, so free them last
     return true;
 }
 
@@ -865,6 +904,13 @@ int main(void){
     char list_path[MAX_PATH_LEN];
     char out_path[MAX_PATH_LEN];
 
+    // load the Chinese word list so Chinese text can be split into words
+    // if the file is missing, English search still works the same
+    if (!load_chinese_dictionary(CHINESE_DICTIONARY)) {
+        printf("Warning: could not load %s, Chinese text will not be split into words.\n",
+               CHINESE_DICTIONARY);
+    }
+
     do {
         display_menu();
         printf("Enter the number of the functionality that you want to use:");
@@ -1005,6 +1051,7 @@ int main(void){
     free(doc_paths);
     free(doc_texts);
     free(doc_lengths);
+    unload_chinese_dictionary();
 
     return 0;
 
